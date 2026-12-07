@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano lab — modelled pianos, no samples</title>
+<style>
+:root { --amber: #ffab4a; --teal: #46e0d0; --ink: #04070b; --panel: #0b1118; --line: rgba(255, 214, 170, .16); --dim: rgba(255, 214, 170, .6); --text: #f3e6d6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: radial-gradient(1200px 700px at 70% -10%, #1a1420 0%, #070a10 55%, var(--ink) 100%) fixed; color: var(--text); font: 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; min-height: 100%; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; }
+h1 { font-size: 30px; font-weight: 600; letter-spacing: .01em; margin: 0 0 4px; text-wrap: balance; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 26px 0 10px; }
+p { margin: 0 0 10px; max-width: 75ch; }
+.sub { color: var(--dim); }
+a { color: var(--teal); }
+button, input, select { font: inherit; color: inherit; }
+button { background: rgba(255, 171, 74, .08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; transition: background .15s, border-color .15s; }
+button:hover { background: rgba(255, 171, 74, .18); border-color: rgba(255, 171, 74, .5); }
+button:focus-visible, input:focus-visible, .card:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+button.on { background: rgba(70, 224, 208, .18); border-color: var(--teal); color: #dffcf8; }
+button.ghost { background: transparent; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
+.card { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px; display: flex; flex-direction: column; justify-content: flex-start; position: relative; }
+.card b { display: block; font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+.card span { display: block; font-size: 13px; color: var(--dim); line-height: 1.4; }
+.card kbd { position: absolute; top: 10px; right: 10px; }
+.card.on { border-color: var(--amber); background: linear-gradient(180deg, rgba(255, 171, 74, .16), rgba(255, 171, 74, .05)); }
+.card.old { border-style: dashed; }
+kbd { font: 11px/1 ui-monospace, Menlo, monospace; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--dim); background: rgba(0, 0, 0, .3); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row .sp { flex: 1; }
+#status { font: 12.5px/1.4 ui-monospace, Menlo, monospace; color: var(--dim); font-variant-numeric: tabular-nums; min-height: 18px; margin-top: 10px; }
+#bar { height: 2px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; } #bar i { display: block; height: 100%; width: 0; background: var(--teal); transition: width .1s; }
+#kbwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #05070a; padding: 10px 10px 12px; }
+#kb { position: relative; height: 150px; min-width: 980px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.key { position: absolute; top: 0; border-radius: 0 0 4px 4px; }
+.key.w { background: linear-gradient(180deg, #d9d2c6, #f4efe6 70%, #e2dbd0); height: 100%; border: 1px solid #1a1612; z-index: 1; }
+.key.b { background: linear-gradient(180deg, #2a2622, #0d0b0a); height: 62%; z-index: 2; border: 1px solid #000; }
+.key.w.down { background: linear-gradient(180deg, #ffcf96, var(--amber)); } .key.b.down { background: linear-gradient(180deg, #37b8ab, #1c6f67); }
+.key.w.c::after { content: attr(data-n); position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font: 10px ui-monospace, Menlo, monospace; color: #7a6f62; }
+.key.cold.w { background: linear-gradient(180deg, #b9b3a9, #cfc9bf 70%, #c2bcb1); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 26px; }
+.sl { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; }
+.sl label { font-size: 13px; } .sl output { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sl input { grid-column: 1 / 3; width: 100%; accent-color: var(--amber); margin: 2px 0 8px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px; } @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+details { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 12px; } summary { cursor: pointer; color: var(--dim); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
+details ul { margin: 10px 0 0; padding-left: 18px; max-width: 80ch; } details li { margin-bottom: 6px; }
+#gate { position: fixed; inset: 0; background: rgba(4, 7, 11, .92); display: grid; place-items: center; z-index: 10; text-align: center; padding: 20px; }
+#gate button { font-size: 18px; padding: 14px 34px; border-color: var(--amber); }
+#gate p { color: var(--dim); margin: 14px auto 0; max-width: 46ch; }
+.hint { font-size: 12.5px; color: var(--dim); }
+.dg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.dgl { width: 104px; flex: none; font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.demo { padding: 6px 12px; font-size: 14px; }
+#dhint { min-height: 20px; margin: 4px 0 0; }
+@media (max-width: 640px) { .dgl { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Piano lab</h1>
+  <p class="sub">Modelled pianos with no recordings in them. Each key is computed in your browser from a physical description of a piano (stiff strings, coupled unisons, hammer felt, soundboard, dampers and pedal), then played back. Pick a model, play a piece or the keyboard, and compare.</p>
+
+  <h2>Model</h2>
+  <div class="cards" id="cards"></div>
+  <div id="status"></div><div id="bar"><i></i></div>
+
+  <h2>Listen</h2>
+  <div id="demos"></div>
+  <p class="hint" id="dhint"></p>
+  <div class="row" style="margin-top:4px">
+    <button id="stop" class="ghost">Stop <kbd>esc</kbd></button>
+    <button id="ped">Sustain pedal <kbd>space</kbd></button>
+    <button id="midi" class="ghost" hidden>Connect MIDI keyboard</button>
+    <span class="sp"></span>
+    <button id="wav" class="ghost">Save this piece as WAV</button>
+  </div>
+  <p class="hint" style="margin-top:10px">Switching model while a piece plays restarts it with the new piano, so <kbd>1</kbd>–<kbd>7</kbd> gives a quick A/B. Computer keys <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> … play from C; <kbd>Z</kbd>/<kbd>X</kbd> change octave, <kbd>C</kbd>/<kbd>V</kbd> change touch. On the keyboard below, clicking lower on a key plays harder.</p>
+
+  <h2>Keyboard <span id="oct" style="letter-spacing:0;text-transform:none;font-weight:400"></span></h2>
+  <div id="kbwrap"><div id="kb"></div></div>
+
+  <div class="cols">
+    <div><h2>Instrument <span style="letter-spacing:0;text-transform:none;font-weight:400">— rebuilds the keys</span></h2><div class="grid" id="sl-build"></div></div>
+    <div><h2>Space and playback <span style="letter-spacing:0;text-transform:none;font-weight:400">— immediate</span></h2><div class="grid" id="sl-fx"></div></div>
+  </div>
+  <div class="row" style="margin-top:6px"><button id="reset" class="ghost">Reset to preset</button><button id="copy" class="ghost">Copy settings</button><span class="hint" id="copied"></span></div>
+
+  <details>
+    <summary>What is modelled</summary>
+    <ul>
+      <li><b>Stiff strings.</b> Partials are not harmonic: each sits at n·f₀·√(1+B·n²), with B following a grand's curve from wound bass strings to short treble strings, and octaves are stretched to match.</li>
+      <li><b>Double decay.</b> Each partial has a fast first stage and a slow aftersound a fraction of a cent away, so notes bloom, drop, then sing, and the tail beats slowly. High partials die much faster than low ones, so the tone darkens as it rings.</li>
+      <li><b>Hammer.</b> A strike-position comb and a felt low-pass that opens with force. The softest and hardest strikes are both rendered with identical phases and mixed by velocity, so touch changes timbre continuously.</li>
+      <li><b>Body.</b> One fixed soundboard response shared by every key (which is what makes separate notes sound like one instrument), plus the knock of hammer and key-bed.</li>
+      <li><b>Pedal.</b> With the sustain pedal down, the sound is convolved with the generated ring of all the other strings; lifting the pedal damps it.</li>
+      <li><b>Calibration.</b> Decay rates, inharmonicity and spectra were fitted to measurements of a real concert grand. Only numbers were taken from it; no audio is included.</li>
+    </ul>
+  </details>
+</main>
+<div id="gate"><div><button id="begin">Open the piano lab</button><p>Sound starts on your first click. Keys are computed in the background for a few seconds after you choose a model.</p></div></div>
+<script>
+/* Piano lab, built by build.mjs from 23 modules in src/. Edit those, not this file. */
+(() => {
+'use strict';
+/* ---------- engine/presets.js ---------- */
+const __engine_presets = (() => {
+/* The instrument's parameters and the models built from them. */
+
+const BASE = {
+  tune: 0,          // cents, whole instrument
+  stretch: .6,      // octave stretching (Railsback) amount
+  inharm: 1,        // string stiffness multiplier (short strings = more)
+  detune: .6,       // cents of mistuning between the strings of one key
+  hard: .5,         // hammer felt hardness 0..1
+  tilt: 0,          // dB per octave around 500 Hz
+  decay: 1,         // sustain length multiplier
+  prompt: 1,        // strength of the fast first decay stage
+  knock: 1,         // hammer / key-bed noise
+  body: 'grand', bodySeed: 3,
+  strike: 0, rag: 1, phantom: .6, maxStrings: 3,
+  velTimbre: 2.2, velGain: 1.4, release: 1, width: .35,
+  room: .2, res: 1, chorus: 0, wow: 0, level: 1.5, hall: .12,
+};
+
+const PRESETS = {
+  grand: { label: 'Concert grand', note: 'Long sustain, clear attack, full bass. The reference model.', detune: .4 },
+  mellow: { label: 'Mellow studio grand', note: 'Softer felt and a darker top: close to the measured reference instrument.', hard: .3, tilt: -.5, knock: .8, decay: 1.1, detune: .4, velTimbre: 2.6 },
+  memory: { label: 'Detuned memory piano', note: 'Mellow grand, unisons drifted apart, slightly flat, through tape wow and a little chorus.', hard: .36, tilt: -.4, detune: 3.2, tune: -9, decay: 1.05, knock: .9, chorus: .3, wow: .55, room: .25, hall: .4 },
+  upright: { label: 'Upright', note: 'Shorter strings (more inharmonic), boxier body, shorter sustain, more action noise.', body: 'upright', inharm: 2.3, decay: .55, detune: 1.5, knock: 1.9, phantom: .3, width: .2, room: .28 },
+  felt: { label: 'Felt piano', note: 'Felt strip between hammers and strings: very soft, intimate, lots of mechanism.', body: 'upright', inharm: 2, decay: .5, detune: 1.2, knock: 3.2, hard: .06, tilt: -1.2, room: .14, velGain: 1.25, hall: .06 },
+  electric: { label: 'Electric grand', note: 'Real strings and hammers but pickups instead of a soundboard (CP-70 family), chorused.', body: 'pickup', maxStrings: 2, hard: .72, decay: 1.5, knock: .12, detune: 1.6, inharm: 1.4, chorus: .5, phantom: .2, room: .1, res: .3 },
+};
+
+/* parameters that are baked into the computed keys: changing one means recomputing them */
+const BAKED = ['tune', 'stretch', 'inharm', 'detune', 'hard', 'tilt', 'decay', 'prompt', 'knock', 'body', 'bodySeed', 'strike', 'rag', 'phantom', 'maxStrings'];
+
+const params = (id, overrides) => Object.assign({}, BASE, PRESETS[id] || {}, overrides || {});
+return { BASE, PRESETS, BAKED, params };
+})();
+
+/* ---------- engine/util.js ---------- */
+const __engine_util = (() => {
+/* Small numeric helpers shared by the engine and the demo pieces. */
+
+const TAU = Math.PI * 2;
+const K20 = Math.LN10 / 20;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const dB = d => Math.exp(d * K20);
+
+/* integer hash → [0, 1). Every "random" detail of the instrument is a pure function of (key, partial, purpose),
+   so a model always sounds the same and nothing has to be stored. */
+function hash(a, b, c) {
+  let x = Math.imul(a | 0, 0x9E3779B1) ^ Math.imul((b | 0) + 0x7F4A7C15, 0x85EBCA77) ^ Math.imul((c | 0) + 0x165667B1, 0xC2B2AE3D);
+  x ^= x >>> 15; x = Math.imul(x, 0x2C1B3C6D); x ^= x >>> 12; x = Math.imul(x, 0x297A2D39); x ^= x >>> 15;
+  return (x >>> 0) / 4294967296;
+}
+
+/* seeded PRNG (mulberry32) */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+return { TAU, K20, clamp, lerp, sstep, dB, hash, rng };
+})();
+
+/* ---------- engine/body.js ---------- */
+const __engine_body = (() => {
+const { TAU, lerp, hash, rng } = __engine_util;
+/* The parts of the instrument shared by every key: soundboard response and hammer / key-bed knock. */
+
+/* soundboard / body: one response for the whole instrument (log-frequency ripples, a few broad peaks, band limits) */
+function makeBody(kind, seed) {
+  const rip = [[.55, 1.7], [1.1, 1.5], [1.9, 1.3], [3.1, 1.1], [5.2, .9], [8.3, .7]].map(([rho, amp], j) => ({ rho: rho * (.85 + .3 * hash(seed, j, 1)), amp, ph: TAU * hash(seed, j, 2) }));
+  const B = { kind, rip, hp: 95, lp: 7000, ripAmt: 1, peaks: [[110, 2.5, .35], [185, 2, .3], [420, -2, .7], [2600, 2.5, 1]] };
+  if (kind === 'upright') { B.hp = 125; B.lp = 5200; B.ripAmt = 1.5; B.peaks = [[260, 4, .5], [540, 3, .4], [1100, -3, .6]]; }
+  else if (kind === 'pickup') { B.hp = 28; B.lp = 5200; B.ripAmt = .2; B.peaks = [[2300, 3, .8]]; }
+  return B;
+}
+
+/* gain of the body at frequency f, in dB */
+function bodyDb(B, f) {
+  const lf = Math.log2(f); let d = 0;
+  for (const r of B.rip) d += r.amp * Math.cos(TAU * r.rho * lf + r.ph);
+  d *= B.ripAmt;
+  for (const [fc, g, w] of B.peaks) { const x = Math.log2(f / fc) / w; d += g * Math.exp(-x * x); }
+  return d - 10 * Math.log10(1 + Math.pow(B.hp / f, 4)) - 10 * Math.log10(1 + Math.pow(f / B.lp, 2));
+}
+
+/* hammer / key-bed knock: what the body does when it is hit, with no string. th = low thump, tk = high tick */
+function makeKnock(sr, kind, seed) {
+  const r = rng(seed), n = Math.floor(.45 * sr), th = new Float32Array(n), nt = Math.floor(.1 * sr), tk = new Float32Array(nt);
+  const lo = kind === 'upright' ? 95 : 55, hi = kind === 'upright' ? 950 : 650, M = 28;
+  for (let k = 0; k < M; k++) {
+    const u = (k + r()) / M, f = lo * Math.pow(hi / lo, u), tau = lerp(.075, .012, Math.pow(u, .7)) * (.7 + .6 * r());
+    const a = (1 - .55 * u) * (.4 + .6 * r()), ph = r() * TAU, w = TAU * f / sr, dec = Math.exp(-1 / (tau * sr));
+    let e = a; for (let i = 0; i < n && e > 1e-5; i++) { th[i] += e * Math.sin(w * i + ph); e *= dec; }
+  }
+  let l1 = 0, l2 = 0; const a1 = 1 - Math.exp(-TAU * 1200 / sr), a2 = 1 - Math.exp(-TAU * 300 / sr), dc = Math.exp(-1 / (.012 * sr)); let e = 1;
+  for (let i = 0; i < n && e > 1e-5; i++) { const w = r() * 2 - 1; l1 += a1 * (w - l1); l2 += a2 * (l1 - l2); th[i] += (l1 - l2) * e * 2.2; e *= dc; }
+  const at = Math.floor(.0015 * sr); for (let i = 0; i < at; i++) th[i] *= i / at;
+  let h1 = 0, h2 = 0; const b1 = 1 - Math.exp(-TAU * 6000 / sr), b2 = 1 - Math.exp(-TAU * 1600 / sr), dt = Math.exp(-1 / (.004 * sr)); e = 1;
+  for (let i = 0; i < nt; i++) { const w = r() * 2 - 1; h1 += b1 * (w - h1); h2 += b2 * (h1 - h2); tk[i] = (h1 - h2) * e * Math.min(1, i / (.0003 * sr)); e *= dt; }
+  const nrm = a => { let p = 0; for (let i = 0; i < a.length; i++) p = Math.max(p, Math.abs(a[i])); for (let i = 0; i < a.length; i++) a[i] /= p; };
+  nrm(th); nrm(tk);
+  return { th, tk };
+}
+return { makeBody, bodyDb, makeKnock };
+})();
+
+/* ---------- engine/tuning.js ---------- */
+const __engine_tuning = (() => {
+/* String tuning, shared by the note synthesis and the sympathetic-resonance generator.
+   f0: equal temperament plus Railsback stretch. B: inharmonicity coefficient fitted to a concert grand
+   (high for the short treble strings, a minimum around the bass break, rising again for the lowest wound strings). */
+function tuning(m, P) {
+  const st = (m > 63 ? 2.4e-4 : 2.2e-4) * Math.pow(m - 63, 3);
+  const f0 = 440 * Math.pow(2, (m - 69) / 12 + (P.tune + P.stretch * st) / 1200);
+  const B = Math.min(.02, P.inharm * (2.2e-5 * Math.exp(-.11 * (m - 36)) + 1e-4 * Math.exp(.091 * (m - 46))));
+  return { f0, B };
+}
+return { tuning };
+})();
+
+/* ---------- engine/note.js ---------- */
+const __engine_note = (() => {
+const { TAU, K20, clamp, lerp, sstep, dB, hash } = __engine_util;
+const { tuning } = __engine_tuning;
+const { bodyDb } = __engine_body;
+/* One key → two mono sample arrays: A (softest strike) and D (hardest − κ·softest).
+   Playing A·(1 + w(κ−1)) + D·w morphs continuously from the softest to the hardest timbre as w goes 0 → 1.
+
+   Per partial n of a stiff string: f_n = n·f0·√(1+B·n²). Each partial is a "prompt" component (fast decay) plus
+   one or two "aftersound" components a fraction of a cent away (slow decay): the coupled-unison double decay.
+   Decay rate in dB/s: σ = σ1(m)·(×R for the prompt part) + b3(m)·(f_n² − f_1²)/10⁶, so the tone darkens as it rings. */
+
+function synthNote(m, sr, P, body, knock) {
+  const { f0, B } = tuning(m, P);
+  const K = Math.min(P.maxStrings, m <= 28 ? 1 : m <= 40 ? 2 : 3);
+  const nAft = K >= 3 ? 2 : 1, offs = [], rateMul = [], aftBoost = clamp(.22 * P.detune * (K > 1 ? 1 : .3), 0, .45);
+  for (let j = 0; j < nAft; j++) {
+    const sgn = nAft === 2 ? (j ? 1 : -1) : (hash(m, 5, 11) < .5 ? -1 : 1);
+    const cents = .1 + (K > 1 ? .9 * P.detune : .2) * (.35 + .65 * hash(m, j, 11));          /* tuners work in beats per second, not cents: cap the beat rate */
+    offs.push(sgn * Math.min(cents, (.12 + .5 * P.detune) / f0 * 1731)); rateMul.push(.8 + .45 * hash(m, j, 13));
+  }
+  const beta = clamp(.122 - .05 * sstep((m - 40) / 60) + P.strike, .04, .2);
+  const fgS = Math.max((380 + 260 * P.hard) * Math.pow(2, Math.max(0, m - 60) / 48), 1.4 * f0);
+  const fgH = Math.max((900 + 2000 * P.hard) * Math.pow(2, (m - 60) / 40), 2.2 * f0);
+  const hF = .06 + .1 * P.hard;
+  const sig1 = (.6 + .35 * Math.pow(2, (m - 60) / 12) + 25 * Math.pow(sstep((m - 92) / 16), 2)) / P.decay;
+  const R = 1 + (1.3 + 1.8 * sstep((48 - m) / 24)) * P.prompt;
+  const b3 = lerp(2.5, 6, sstep((m - 30) / 45)) / Math.sqrt(P.decay), f1sq = f0 * f0 * (1 + B), aftLo = m < 40 ? -14 : -12;
+  const fmax = Math.min(sr * .45, 15000);
+  const parts = []; let ref = 0, loud = 0;
+  for (let n = 1; n < 200; n++) {
+    const fn = n * f0 * Math.sqrt(1 + B * n * n); if (fn > fmax) break;
+    const s = Math.sin(Math.PI * n * beta) / Math.sin(Math.min(Math.PI * n * beta, Math.PI / 2)), comb = (s < 0 ? -1 : 1) * Math.sqrt(s * s * .95 + .05);
+    const g = comb * dB(bodyDb(body, fn) + P.rag * (hash(m, n, 21) * 2 - 1) * 4 + P.tilt * Math.log2(fn / 500));
+    const x = fn / fgS, y = fn / fgH;
+    const aS = g * (Math.exp(-x * x) + .0035 / (1 + Math.pow(fn / 1500, 2)));
+    const aH = g * ((1 - hF) * Math.exp(-y * y) + hF * Math.pow(1 + Math.pow(fn / (2.2 * fgH), 2), -1.25));
+    const k2 = (fn * fn - f1sq) / 1e6, vr = .75 + .5 * hash(m, n, 31);
+    parts.push({ n, fn, aS, aH, sA: sig1 * vr + b3 * k2 * .85, sP: sig1 * R * vr + b3 * k2 });
+    const aM = aS + .25 * (aH - aS), wl = Math.pow(1 + Math.pow(150 / fn, 2), -.7) / (1 + Math.pow(fn / 5000, 2));
+    loud += aM * aM * wl; ref = Math.max(ref, Math.abs(aH), Math.abs(aS));
+  }
+  let num = 0, den = 0; for (const p of parts) if (p.fn < 700 || p.n === 1) { num += p.aH * p.aS; den += p.aS * p.aS; }
+  const kappa = num / den;
+  const maxLen = Math.floor(lerp(12, 4.5, sstep((m - 30) / 70)) * sr), maxD = Math.min(maxLen, Math.floor(5 * sr)), thr = ref * 1e-4;
+  const comps = []; let lenA = 0, lenD = 0;
+  const add = (f, sig, aS, aH) => {
+    if (f > fmax) return;
+    const lnr = -sig * K20 / sr, aD = aH - kappa * aS;
+    const LA = Math.abs(aS) > thr ? Math.min(maxLen, Math.ceil(Math.log(thr / Math.abs(aS)) / lnr)) : 0;
+    const LD = Math.abs(aD) > thr ? Math.min(maxD, Math.ceil(Math.log(thr / Math.abs(aD)) / lnr)) : 0;
+    if (LA < 3 && LD < 3) return;
+    comps.push({ w: TAU * f / sr, r: Math.exp(lnr), aS, aD, LA, LD }); if (LA > lenA) lenA = LA; if (LD > lenD) lenD = LD;
+  };
+  for (const p of parts) {
+    const key = m * 256 + p.n, aT = clamp(dB(lerp(aftLo - 2, aftLo + 10, hash(key, 0, 51))) + aftBoost, .05, .74), split = nAft === 2 ? .2 + .22 * hash(key, 1, 52) : 1;
+    add(p.fn, p.sP, p.aS * (1 - aT), p.aH * (1 - aT));
+    for (let j = 0; j < nAft; j++) {
+      const a = aT * (nAft === 2 ? (j ? 1 - split : split) : 1), c = offs[j] * (1 + (hash(key, j, 41) - .5) * .4);
+      add(p.fn * Math.pow(2, c / 1200), p.sA * rateMul[j], p.aS * a, p.aH * a);
+    }
+  }
+  if (P.phantom > 0 && m < 66) {           // longitudinal "phantom" partials: the growl of hard-struck bass strings
+    const ph = P.phantom * .045 * sstep((66 - m) / 24);
+    for (let i = 2; i + 1 < parts.length && i < 22; i++) { const a = parts[i], b = parts[i + 1], q = a.aH * b.aH; add(a.fn + b.fn, a.sP + b.sP, 0, ph * Math.sqrt(Math.abs(q)) * (q < 0 ? -1 : 1)); }
+  }
+  /* render: every component is a decaying sinusoid, y[i] = 2r·cos(ω)·y[i−1] − r²·y[i−2] */
+  const nK = knock.th.length;
+  const A = new Float32Array(Math.max(lenA, nK)), D = new Float32Array(Math.max(lenD, nK));
+  for (const c of comps) {
+    const k = 2 * c.r * Math.cos(c.w), r2 = c.r * c.r, aS = c.aS, aD = c.aD, both = Math.min(c.LA, c.LD), L = Math.max(c.LA, c.LD);
+    let y2 = 0, y1 = c.r * Math.sin(c.w), i = 2;
+    if (c.LA > 1) A[1] += aS * y1; if (c.LD > 1) D[1] += aD * y1;
+    for (; i < both; i++) { const y = k * y1 - r2 * y2; y2 = y1; y1 = y; A[i] += aS * y; D[i] += aD * y; }
+    if (c.LA > c.LD) for (; i < L; i++) { const y = k * y1 - r2 * y2; y2 = y1; y1 = y; A[i] += aS * y; }
+    else for (; i < L; i++) { const y = k * y1 - r2 * y2; y2 = y1; y1 = y; D[i] += aD * y; }
+  }
+  const norm = .2 / Math.sqrt(loud) * dB(-3 * sstep((m - 84) / 24));
+  const fade = (a, len, cap, sec) => { if (len < cap) return; const nf = Math.floor(sec * sr); for (let i = 0; i < nf; i++) a[len - 1 - i] *= i / nf; };
+  fade(A, lenA, maxLen, 1.5); fade(D, lenD, maxD, 1.5);
+  for (let i = 0; i < A.length; i++) A[i] *= norm;
+  for (let i = 0; i < D.length; i++) D[i] *= norm;
+  const kb = P.knock * (1 + 1.4 * sstep((m - 66) / 36)) * (m < 45 ? 1.3 : 1);
+  const thS = .016 * kb, thD = .045 * kb - kappa * thS, tkS = .0012 * kb, tkD = .012 * kb - kappa * tkS, nT = knock.tk.length;
+  for (let i = 0; i < nK; i++) { const t = knock.th[i]; A[i] += thS * t; D[i] += thD * t; }
+  for (let i = 0; i < nT; i++) { const t = knock.tk[i]; A[i] += tkS * t; D[i] += tkD * t; }
+  return { A, D, kappa, f0, B, K, partials: parts.length, comps: comps.length };
+}
+return { synthNote };
+})();
+
+/* ---------- engine/impulse.js ---------- */
+const __engine_impulse = (() => {
+const { TAU, clamp, hash, rng } = __engine_util;
+const { tuning } = __engine_tuning;
+/* Generated impulse responses: a small room / soundboard, a big hall, and the sympathetic ring of the strings. */
+
+/* filtered exponential noise; t60 = [low, mid, high] seconds; unit energy per channel */
+function noiseIR(sr, sec, t60, seed, build) {
+  const r = rng(seed), n = Math.floor(sec * sr), out = [new Float32Array(n), new Float32Array(n)], pre = Math.floor(.002 * sr);
+  const a1 = 1 - Math.exp(-TAU * 320 / sr), a2 = 1 - Math.exp(-TAU * 2800 / sr);
+  const dL = Math.exp(-6.908 / (t60[0] * sr)), dM = Math.exp(-6.908 / (t60[1] * sr)), dH = Math.exp(-6.908 / (t60[2] * sr)), dB_ = Math.exp(-1 / (build * sr));
+  for (let ch = 0; ch < 2; ch++) {
+    const d = out[ch]; let lo = 0, md = 0, eL = 1, eM = 1, eH = 1, eB = 1, en = 0;
+    for (let i = pre; i < n; i++) {
+      const w = r() * 2 - 1; lo += a1 * (w - lo); md += a2 * (w - md);
+      d[i] = (1 - eB) * (lo * 2.6 * eL + (md - lo) * 1.5 * eM + (w - md) * .7 * eH); eL *= dL; eM *= dM; eH *= dH; eB *= dB_;
+    }
+    const fade = Math.floor(.15 * n); for (let i = 0; i < fade; i++) d[n - 1 - i] *= i / fade;
+    for (let i = 0; i < n; i++) en += d[i] * d[i];
+    const s = 1 / Math.sqrt(en); for (let i = 0; i < n; i++) d[i] *= s;
+  }
+  return out;
+}
+
+/* the ring of every string when the dampers are lifted: a few partials per key, slow to speak, long to die */
+function resonanceIR(sr, P, sec) {
+  const n = Math.floor(sec * sr), L = new Float32Array(n), Rr = new Float32Array(n);
+  for (let m = 21; m <= 100; m++) {
+    const { f0, B } = tuning(m, P);
+    for (let k = 1; k <= 10; k++) {
+      const f = k * f0 * Math.sqrt(1 + B * k * k); if (f > 5200) break;
+      const t60 = clamp(11 * Math.sqrt(200 / Math.max(f, 60)), .5, 10) * Math.sqrt(clamp(P.decay, .4, 1.6)), tau = t60 / 6.908;
+      const a = .5 / (tau * sr) * Math.pow(k, -.5) / (1 + Math.pow(f / 3000, 2));
+      const p = clamp((m - 62) / 44 * .9 + (hash(m, k, 71) - .5) * .5, -1, 1), gl = a * Math.cos((p + 1) * Math.PI / 4), gr = a * Math.sin((p + 1) * Math.PI / 4);
+      const w = TAU * f / sr, r = Math.exp(-1 / (tau * sr)), c = 2 * r * Math.cos(w), r2 = r * r, ph = TAU * hash(m, k, 72);
+      let y2 = Math.sin(ph - w) / r, y1 = Math.sin(ph); const len = Math.min(n, Math.floor(t60 * sr));
+      L[0] += gl * y1; Rr[0] += gr * y1;
+      for (let i = 1; i < len; i++) { const y = c * y1 - r2 * y2; y2 = y1; y1 = y; L[i] += gl * y; Rr[i] += gr * y; }
+    }
+  }
+  const at = Math.floor(.04 * sr), fd = Math.floor(.5 * sr);
+  for (let i = 0; i < at; i++) { const g = i / at; L[i] *= g; Rr[i] *= g; }
+  for (let i = 0; i < fd; i++) { const g = i / fd; L[n - 1 - i] *= g; Rr[n - 1 - i] *= g; }
+  return [L, Rr];
+}
+return { noiseIR, resonanceIR };
+})();
+
+/* ---------- engine/audio.js ---------- */
+const __engine_audio = (() => {
+/* Web Audio plumbing. */
+
+const toBuffer = (chans, sr) => {
+  const b = new AudioBuffer({ length: chans[0].length, numberOfChannels: chans.length, sampleRate: sr });
+  chans.forEach((c, i) => b.copyToChannel(c, i));
+  return b;
+};
+
+/* a gentle limiter in front of the speakers, used live and offline alike */
+function outputStage(ctx, dest) {
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .002; lim.release.value = .15;
+  const inp = ctx.createGain(), post = ctx.createGain(); post.gain.value = .72;                /* cancels the compressor's built-in make-up gain */
+  inp.connect(lim).connect(post).connect(dest || ctx.destination);
+  return { input: inp, limiter: lim, post };
+}
+return { toBuffer, outputStage };
+})();
+
+/* ---------- engine/piano.js ---------- */
+const __engine_piano = (() => {
+const { clamp, hash } = __engine_util;
+const { BASE } = __engine_presets;
+const { makeBody, makeKnock } = __engine_body;
+const { synthNote } = __engine_note;
+const { noiseIR, resonanceIR } = __engine_impulse;
+const { toBuffer } = __engine_audio;
+/* The playable modelled piano: keys are computed on demand (or ahead of time with prebuild) and played like samples.
+
+   signal path:  voices → dry → tape wow (modulated delay) → pre ┬→ direct ─────────────┬→ out (level) → dest
+                                                                ├→ chorus (2 delays L/R) ┤
+                                                                ├→ room convolver ───────┤
+                                                                └→ 3 pedal-resonance convolvers (rotated) */
+
+class Piano {
+  constructor(ctx, dest, params = {}) {
+    const P = this.P = Object.assign({}, BASE, params), sr = this.sr = ctx.sampleRate; this.ctx = ctx;
+    this.body = makeBody(P.body, P.bodySeed);
+    this.knocks = [0, 1, 2, 3].map(i => makeKnock(sr, P.body, 1000 + i * 17 + P.bodySeed));
+    this.cache = new Map(); this.bytes = 0; this.budget = (params.budgetMB || 220) * 1048576; this.voices = []; this.pedalDown = false; this.gen = 0; this.nodes = []; this.lfos = [];
+    const G = v => { const g = ctx.createGain(); g.gain.value = v; this.nodes.push(g); return g; };
+    this.dry = G(1); this.pre = G(1); this.out = G(P.level); this.out.connect(dest);
+    /* tape wow: a fully wet, slowly modulated short delay = pure pitch drift */
+    this.wowDelay = ctx.createDelay(.05); this.wowDelay.delayTime.value = .006; this.nodes.push(this.wowDelay);
+    this.wowDepth = [[.55, .0008], [.21, .0012], [6.1, .00003]].map(([f, d]) => { const o = ctx.createOscillator(); o.frequency.value = f; const g = G(0); g._d = d; o.connect(g).connect(this.wowDelay.delayTime); o.start(); this.lfos.push(o); return g; });
+    this.dry.connect(this.wowDelay).connect(this.pre);
+    this.direct = G(1); this.pre.connect(this.direct).connect(this.out);
+    /* chorus: two modulated delays, hard left and right */
+    this.chorusGain = G(0);
+    [[.013, .33, -.8], [.017, .47, .8]].forEach(([d, f, p]) => {
+      const dl = ctx.createDelay(.05); dl.delayTime.value = d; const o = ctx.createOscillator(); o.frequency.value = f; const g = G(.0022); const pn = ctx.createStereoPanner(); pn.pan.value = p;
+      o.connect(g).connect(dl.delayTime); o.start(); this.lfos.push(o); this.pre.connect(dl).connect(pn).connect(this.chorusGain); this.nodes.push(dl, pn);
+    });
+    this.chorusGain.connect(this.out);
+    /* soundboard + small room */
+    this.roomSend = G(0); this.room = ctx.createConvolver(); this.room.normalize = false; this.room.buffer = toBuffer(noiseIR(sr, .9, [.62, .45, .2], 4242 + P.bodySeed, .004), sr);
+    this.pre.connect(this.roomSend).connect(this.room).connect(this.out); this.nodes.push(this.room);
+    /* sympathetic resonance: three convolvers used in rotation so that lifting the pedal really damps the old wash */
+    this.resMaster = G(0); this.resMaster.connect(this.out); this.res = [];
+    this.setFx(P);
+  }
+  _resReady() {
+    if (this.res.length || !(this.P.res > 0)) return;
+    const ctx = this.ctx, buf = toBuffer(resonanceIR(this.sr, this.P, 6), this.sr);
+    for (let i = 0; i < 3; i++) {
+      const send = ctx.createGain(), conv = ctx.createConvolver(), out = ctx.createGain(); conv.normalize = false; conv.buffer = buf;
+      send.gain.value = i === 0 ? .1 : 0; out.gain.value = i === 0 ? .25 : 0;
+      this.pre.connect(send).connect(conv).connect(out).connect(this.resMaster); this.res.push({ send, out }); this.nodes.push(send, conv, out);
+    }
+  }
+  setFx(o) {
+    const P = this.P, t = this.ctx.currentTime;
+    for (const k of ['room', 'res', 'chorus', 'wow', 'level', 'velTimbre', 'velGain', 'release', 'width']) if (o[k] != null) P[k] = o[k];
+    this.out.gain.setTargetAtTime(P.level, t, .02); this.roomSend.gain.setTargetAtTime(P.room, t, .02);
+    this.chorusGain.gain.setTargetAtTime(P.chorus * .7, t, .02); this.direct.gain.setTargetAtTime(1 - P.chorus * .25, t, .02);
+    for (const g of this.wowDepth) g.gain.setTargetAtTime(g._d * P.wow, t, .05);
+    if (P.res > 0) this._resReady(); this.resMaster.gain.setTargetAtTime(P.res, t, .02);
+  }
+  /* the computed key, built if needed; least recently used keys are dropped beyond the memory budget */
+  ensure(m) {
+    let e = this.cache.get(m);
+    if (!e) {
+      const n = synthNote(m, this.sr, this.P, this.body, this.knocks[m & 3]); e = { a: toBuffer([n.A], this.sr), d: toBuffer([n.D], this.sr), kappa: n.kappa, info: n, bytes: (n.A.length + n.D.length) * 4 }; n.A = n.D = null;
+      this.cache.set(m, e); this.bytes += e.bytes;
+      if (this.bytes > this.budget) for (const [k, o] of this.cache) { if (this.bytes <= this.budget * .9) break; if (k !== m && !this.voices.some(v => v.m === k)) { this.cache.delete(k); this.bytes -= o.bytes; } }
+    } else { this.cache.delete(m); this.cache.set(m, e); }
+    return e;
+  }
+  async prebuild(list, onProgress, alive = () => true) {
+    let done = 0, last = performance.now();
+    for (const m of list) {
+      if (!alive()) return false;
+      if (!this.cache.has(m)) { this.ensure(m); if (performance.now() - last > 24) { await new Promise(r => setTimeout(r, 0)); last = performance.now(); } }
+      if (onProgress) onProgress(++done / list.length);
+    }
+    return true;
+  }
+  tauRel(m) { return (.045 + .2 * Math.pow(clamp((62 - m) / 40, 0, 1), 1.3)) * this.P.release; }
+  hasDamper(m) { return m < 90; }
+  noteOn(m, vel, t, o = {}) {
+    const ctx = this.ctx, P = this.P; m = clamp(Math.round(m), 21, 108); t = Math.max(t ?? 0, ctx.currentTime); vel = clamp(vel, .02, 1);
+    const hv = hash(m, Math.round(t * 977), 91), e = this.ensure(m), g = Math.pow(vel, P.velGain) * (o.level ?? 1) * (.97 + .06 * hv), w = Math.min(1, Math.pow(vel, P.velTimbre) * (.9 + .2 * hash(m, Math.round(t * 977), 92)));
+    const sa = ctx.createBufferSource(), sd = ctx.createBufferSource(), ga = ctx.createGain(), gd = ctx.createGain(), env = ctx.createGain(), pan = ctx.createStereoPanner();
+    sa.buffer = e.a; sd.buffer = e.d; ga.gain.value = g * (1 + w * (e.kappa - 1)); gd.gain.value = g * w; pan.pan.value = clamp((m - 64) / 44 * P.width + (o.pan || 0), -1, 1);
+    sa.connect(ga).connect(env); sd.connect(gd).connect(env); env.connect(pan).connect(this.dry); sa.start(t); sd.start(t);
+    const v = { m, t, sa, sd, ga, gd, env, pan, off: null, sus: false };
+    sa.onended = () => this._free(v);
+    /* restriking a sounding key damps the old strike; beyond 64 overlapping voices the oldest is released */
+    let live = 0, first = null;
+    for (const u of this.voices) if (u.t <= t && (u.off == null || u.off > t)) { if (u.m === m) this._release(u, t, .25); else { live++; first = first || u; } }
+    if (live > 64 && first) this._release(first, t, .06);
+    this.voices.push(v);
+    return v;
+  }
+  _release(v, t, tau) {
+    if (v.off != null && v.off <= t) return;
+    if (v.off != null) v.env.gain.cancelScheduledValues(t);
+    v.off = t; v.env.gain.setTargetAtTime(0, t, tau);
+    try { v.sa.stop(t + tau * 9 + .02); v.sd.stop(t + tau * 9 + .02); } catch (e) { }
+  }
+  _free(v) { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); for (const n of [v.sa, v.sd, v.ga, v.gd, v.env, v.pan]) try { n.disconnect(); } catch (e) { } }
+  noteOff(m, t) {
+    t = Math.max(t ?? 0, this.ctx.currentTime);
+    for (const v of this.voices) if (v.m === m && v.off == null && !v.sus) { if (!this.hasDamper(m)) continue; if (this.pedalDown) v.sus = true; else this._release(v, t, this.tauRel(m)); }
+  }
+  /* scheduled note with a known damping time (sequenced music): the caller has already folded the pedal into tOff */
+  play(m, vel, t, tOff, o) { const v = this.noteOn(m, vel, t, o); if (this.hasDamper(v.m) && tOff != null && isFinite(tOff)) this._release(v, Math.max(tOff, t + .03), this.tauRel(v.m)); return v; }
+  /* the pedal's effect on the resonance convolvers only (sequenced music computes the dampers itself) */
+  pedalAt(down, t) {
+    t = Math.max(t ?? 0, this.ctx.currentTime);
+    if (!this.res.length) return;
+    if (down) { this.gen = (this.gen + 1) % 3; this.res.forEach((r, i) => { if (i === this.gen) { r.send.gain.setTargetAtTime(1, t, .02); r.out.gain.setTargetAtTime(1, t, .02); } else r.send.gain.setTargetAtTime(0, t, .01); }); }
+    else { const r = this.res[this.gen]; r.send.gain.setTargetAtTime(.1, t, .03); r.out.gain.setTargetAtTime(.25, t, .12); }
+  }
+  pedal(down, t) {
+    t = Math.max(t ?? 0, this.ctx.currentTime); if (down === this.pedalDown) return;
+    this.pedalDown = down; this.pedalAt(down, t);
+    if (!down) for (const v of this.voices) if (v.sus && v.off == null) { v.sus = false; this._release(v, t, this.tauRel(v.m) * 1.3); }
+  }
+  panic(t) { t = Math.max(t ?? 0, this.ctx.currentTime); for (const v of this.voices.slice()) { v.env.gain.cancelScheduledValues(t); v.off = null; this._release(v, t, .03); } }
+  dispose() {
+    for (const v of this.voices.slice()) { try { v.sa.stop(); v.sd.stop(); } catch (e) { } this._free(v); }
+    for (const o of this.lfos) try { o.stop(); o.disconnect(); } catch (e) { }
+    for (const n of this.nodes) try { n.disconnect(); } catch (e) { }
+    this.cache.clear();
+  }
+}
+return { Piano };
+})();
+
+/* ---------- engine/synth-piano.js ---------- */
+const __engine_synth_piano = (() => {
+const { clamp, hash, rng } = __engine_util;
+const { BASE } = __engine_presets;
+const { toBuffer } = __engine_audio;
+/* Baseline for comparison: the usual synth-patch piano (three detuned PeriodicWave oscillators through a swept
+   low-pass, plus a noise thump). Same interface as Piano. */
+
+class SynthPiano {
+  constructor(ctx, dest) {
+    this.ctx = ctx; this.P = { level: BASE.level }; this.voices = []; this.pedalDown = false; this.cache = new Map(); this.bytes = 0;
+    const N = 28, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+    for (let n = 1; n <= N; n++) im[n] = Math.pow(n, -1.1) * (Math.abs(Math.sin(Math.PI * n / 7.6)) + .22);
+    this.wave = ctx.createPeriodicWave(re, im);
+    const nb = new Float32Array(Math.floor(ctx.sampleRate * .1)), r = rng(5); for (let i = 0; i < nb.length; i++) nb[i] = r() * 2 - 1; this.noise = toBuffer([nb], ctx.sampleRate);
+    this.out = ctx.createGain(); this.out.gain.value = this.P.level * .18; this.out.connect(dest);      /* .18 = loudness-matched to the modelled pianos */
+  }
+  setFx(o) { if (o.level != null) { this.P.level = o.level; this.out.gain.value = o.level * .18; } }
+  ensure() { }
+  async prebuild(list, onProgress) { if (onProgress) onProgress(1); return true; }
+  noteOn(m, vel, t) {
+    const c = this.ctx; t = Math.max(t ?? 0, c.currentTime);
+    const f = 440 * Math.pow(2, (m - 69) / 12), lvl = .5 * (.25 + .75 * vel), slow = clamp(3.4 - (m - 40) * .045, .7, 3.6);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .6; const amp = c.createGain(), srcs = [];
+    for (const d of [-11, 1.5, 9.5]) { const os = c.createOscillator(); os.setPeriodicWave(this.wave); os.frequency.value = f; os.detune.value = d + (hash(m, Math.round(t * 1000), d) - .5) * 6; os.connect(lp); os.start(t); srcs.push(os); }
+    lp.frequency.setValueAtTime(Math.min(9000, f * (4 + 9 * vel) + 600), t); lp.frequency.setTargetAtTime(f * 2.2 + 250, t, .42);
+    amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(lvl, t + .004); amp.gain.setTargetAtTime(lvl * .42, t + .004, .16); amp.gain.setTargetAtTime(0, t + .5, slow);
+    const th = c.createBufferSource(); th.buffer = this.noise; const tl = c.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.value = 1400; const tg = c.createGain();
+    tg.gain.setValueAtTime(lvl * .5, t); tg.gain.setTargetAtTime(0, t, .012); th.connect(tl).connect(tg).connect(amp); th.start(t);
+    lp.connect(amp).connect(this.out);
+    const v = { m, t, srcs, amp, lp, off: null, sus: false, nodes: [lp, amp, th, tl, tg, ...srcs] };
+    srcs[0].onended = () => { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); for (const n of v.nodes) try { n.disconnect(); } catch (e) { } };
+    this.voices.push(v); return v;
+  }
+  _release(v, t) { if (v.off != null) return; t = Math.max(t, v.t + .51); v.off = t; v.amp.gain.setTargetAtTime(0, t, .12); for (const s of v.srcs) try { s.stop(t + .9); } catch (e) { } }
+  noteOff(m, t) { t = Math.max(t ?? 0, this.ctx.currentTime); for (const v of this.voices) if (v.m === m && v.off == null) { if (this.pedalDown) v.sus = true; else this._release(v, t); } }
+  play(m, vel, t, tOff) { const v = this.noteOn(m, vel, t); this._release(v, isFinite(tOff) ? tOff : t + 12); return v; }
+  pedalAt() { }
+  pedal(down, t) { t = Math.max(t ?? 0, this.ctx.currentTime); this.pedalDown = down; if (!down) for (const v of this.voices) if (v.sus && v.off == null) this._release(v, t); }
+  panic(t) { t = Math.max(t ?? 0, this.ctx.currentTime); for (const v of this.voices) { v.amp.gain.cancelScheduledValues(t); v.amp.gain.setTargetAtTime(0, t, .03); for (const s of v.srcs) try { s.stop(t + .3); } catch (e) { } } }
+  dispose() { for (const v of this.voices.slice()) for (const s of v.srcs) try { s.stop(); } catch (e) { } try { this.out.disconnect(); } catch (e) { } }
+}
+return { SynthPiano };
+})();
+
+/* ---------- engine/instruments.js ---------- */
+const __engine_instruments = (() => {
+const { PRESETS } = __engine_presets;
+const { Piano } = __engine_piano;
+const { SynthPiano } = __engine_synth_piano;
+/* Model ids → instruments. 'synth' is the oscillator baseline, every other id is a preset of the modelled piano. */
+
+const MODELS = [
+  { id: 'synth', label: 'Synth piano', note: 'Baseline: three detuned oscillators through a swept filter, the usual synth-patch piano. For comparison.' },
+  ...Object.entries(PRESETS).map(([id, p]) => ({ id, label: p.label, note: p.note })),
+];
+
+function create(ctx, dest, id, overrides) {
+  return id === 'synth' ? new SynthPiano(ctx, dest) : new Piano(ctx, dest, Object.assign({}, PRESETS[id] || {}, overrides || {}));
+}
+return { MODELS, create };
+})();
+
+/* ---------- engine/schedule.js ---------- */
+const __engine_schedule = (() => {
+/* Sequenced playing. A sequence is { notes: [{ t, m, d, v }], ped: [{ t, down }], dur } in seconds.
+   The sustain pedal is folded into each note's damping time: a note released while the pedal is down rings until the next lift. */
+function schedule(piano, seq, t0) {
+  const ped = (seq.ped || []).slice().sort((a, b) => a.t - b.t), voices = [];
+  const downAt = t => { let d = false; for (const p of ped) { if (p.t > t) break; d = p.down; } return d; };
+  const nextUp = t => { for (const p of ped) if (p.t > t && !p.down) return p.t; return Infinity; };
+  for (const p of ped) piano.pedalAt(p.down, t0 + p.t);
+  for (const n of seq.notes) { const end = n.t + n.d, off = downAt(end) ? nextUp(end) : end; voices.push(piano.play(n.m, n.v, t0 + n.t, isFinite(off) ? t0 + off : Infinity)); }
+  return voices;
+}
+return { schedule };
+})();
+
+/* ---------- engine/offline.js ---------- */
+const __engine_offline = (() => {
+const { clamp } = __engine_util;
+const { outputStage } = __engine_audio;
+const { create } = __engine_instruments;
+const { schedule } = __engine_schedule;
+/* Offline rendering (WAV export, tests) and WAV encoding. */
+
+/* job: { model, params, seconds, sampleRate, dry, raw, gain, notes: [[t, m, v, d]], ped: [[t, down]] }; seq overrides notes/ped */
+async function offline(job, seq) {
+  const sr = job.sampleRate || 44100;
+  seq = seq || { notes: job.notes.map(([t, m, v, d]) => ({ t, m, v, d })), ped: (job.ped || []).map(([t, down]) => ({ t, down: !!down })) };
+  const seconds = job.seconds || seq.dur || 10, ctx = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr);
+  const over = Object.assign({}, job.params || {}); if (job.dry) { over.room = 0; over.res = 0; over.chorus = 0; over.wow = 0; }
+  const piano = create(ctx, job.raw ? ctx.destination : outputStage(ctx).input, job.model || 'grand', over);
+  if (job.gain != null) piano.setFx({ level: job.gain });
+  const t0 = performance.now(); schedule(piano, seq, .05); const tBuild = performance.now() - t0;
+  const buf = await ctx.startRendering();
+  return { buf, tBuild, keys: piano.cache.size, info: [...piano.cache.entries()].map(([m, e]) => ({ m, f0: e.info.f0, B: e.info.B, K: e.info.K, partials: e.info.partials, comps: e.info.comps, lenA: e.a.length / sr, lenD: e.d.length / sr })) };
+}
+
+/* 16-bit PCM WAV */
+function wav(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, ab = new ArrayBuffer(44 + n * ch * 2), v = new DataView(ab), W = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  W(0, 'RIFF'); v.setUint32(4, 36 + n * ch * 2, true); W(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); W(36, 'data'); v.setUint32(40, n * ch * 2, true);
+  const d = []; for (let c = 0; c < ch; c++) d.push(buf.getChannelData(c)); let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const s = clamp(d[c][i], -1, 1); v.setInt16(o, s < 0 ? s * 32768 : s * 32767, true); o += 2; }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+return { offline, wav };
+})();
+
+/* ---------- demos/score.js ---------- */
+const __demos_score = (() => {
+const { clamp, rng } = __engine_util;
+/* A small score builder. Positions and durations are written in beats; the tempo map turns them into seconds,
+   so rubato and ritardando are just tempo points. Timing and velocity get a little seeded human unevenness. */
+
+/* [[beat, bpm], ...] → beat ⇒ seconds. bpm moves linearly between points and holds outside them. */
+function tempoMap(points) {
+  const pts = points.slice().sort((a, b) => a[0] - b[0]);
+  if (pts[0][0] !== 0) pts.unshift([0, pts[0][1]]);
+  const span = (s, b) => { const x = b - s.b0; return Math.abs(s.k) < 1e-12 ? 60 * x / s.v0 : 60 / s.k * Math.log((s.v0 + s.k * x) / s.v0); };
+  const segs = []; let t = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [b0, v0] = pts[i], nx = pts[i + 1], s = { b0, v0, k: nx ? (nx[1] - v0) / (nx[0] - b0) : 0, t0: t };
+    segs.push(s); if (nx) t += span(s, nx[0]);
+  }
+  return b => {
+    if (b < 0) return b * 60 / segs[0].v0;
+    let s = segs[0]; for (const q of segs) { if (b >= q.b0) s = q; else break; }
+    return s.t0 + span(s, b);
+  };
+}
+
+/* score({ bpm | tempo, seed, jitter (s), velJitter }) → builder with
+     n(beat, midi, beats, velocity)                          one note
+     p(beat, down)                                           sustain pedal
+     chord(beat, midis, beats, velocity, roll, topAccent)    rolled upwards by `roll` beats per note */
+function score({ bpm, tempo, seed = 1, jitter = .016, velJitter = .05 }) {
+  const time = tempoMap(tempo || [[0, bpm]]), r = rng(seed), S = { notes: [], ped: [], time };
+  S.n = (b, m, d, v) => { const t0 = time(b); S.notes.push({ t: Math.max(0, t0 + (r() - .5) * jitter), m, d: time(b + d) - t0, v: clamp(v + (r() - .5) * velJitter, .03, 1) }); };
+  S.p = (b, down) => S.ped.push({ t: Math.max(0, time(b)), down });
+  S.chord = (b, ms, d, v, roll = 0, top = 0) => ms.forEach((m, k) => S.n(b + k * roll, m, d - k * roll, v + (k === ms.length - 1 ? top : 0)));
+  return S;
+}
+
+/* finish: sorted notes, total duration (last release + tail seconds), plus metadata { id, group, title, label, hint } */
+function fin(S, tail, meta) {
+  const notes = S.notes.slice().sort((a, b) => a.t - b.t), ped = S.ped.slice().sort((a, b) => a.t - b.t);
+  return Object.assign({ notes, ped, dur: Math.max(...notes.map(n => n.t + n.d)) + tail }, meta);
+}
+return { tempoMap, score, fin };
+})();
+
+/* ---------- demos/nocturnes.js ---------- */
+const __demos_nocturnes = (() => {
+const { score, fin } = __demos_score;
+/* Nocturne in A minor, and four variations on its theme. Written for this project. */
+
+/* the theme: per bar one bass note and a five-note arpeggio; the melody as [bar, beat, midi, beats, velocity]
+   harmony: Am – Fmaj7 – Dm(add9) – E7 – C – Fmaj7♯11 – Bø7 → E7 – Am */
+const BARS = [[45, [52, 57, 59, 60, 64]], [41, [48, 53, 57, 60, 64]], [38, [45, 50, 53, 57, 64]], [40, [47, 52, 56, 59, 62]], [36, [43, 52, 55, 60, 64]], [41, [48, 52, 57, 59, 64]], [35, [47, 50, 53, 57, 62]], [33, [45, 52, 57, 60, 64]]];
+const MEL = [[0, 0, 76, 2, .62], [0, 2, 74, .5, .5], [0, 2.5, 72, .5, .5], [0, 3, 71, 1, .55], [1, 0, 69, 1.5, .58], [1, 1.5, 72, .5, .5], [1, 2, 76, 2, .66], [2, 0, 77, 2, .7], [2, 2, 76, .5, .56], [2, 2.5, 74, .5, .52], [2, 3, 69, 1, .5],
+  [3, 0, 71, 2.5, .6], [3, 2.5, 68, .5, .45], [3, 3, 71, .5, .5], [3, 3.5, 74, .5, .56], [4, 0, 72, 1, .6], [4, 1, 76, 1, .66], [4, 2, 81, 1.5, .8], [4, 3.5, 79, .5, .6], [5, 0, 76, 2, .66], [5, 2, 71, 1, .5], [5, 3, 72, 1, .54],
+  [6, 0, 74, 1.5, .6], [6, 1.5, 77, .5, .58], [6, 2, 76, 1, .6], [6, 3, 74, 1, .5], [7, 0, 72, 1, .52], [7, 1, 71, 1, .46], [7, 2, 69, 2, .5]];
+const G = 'Nocturnes';
+
+/* I: the theme. Melody over pedalled arpeggios. */
+function theme() {
+  const S = score({ bpm: 58, seed: 11 });
+  BARS.forEach(([root, tn], b) => {
+    const o = b * 4; if (b) S.p(o - .1, false); S.p(o + .14, true);
+    S.n(o, root, 4, .42);
+    const pat = b === 6 ? [tn[0], tn[1], tn[2], null, 47, 56, 62, 59] : [tn[0], tn[1], tn[2], tn[3], tn[4], tn[3], tn[2], tn[1]];
+    pat.forEach((m, i) => { if (m != null && i) S.n(o + i * .5, m, .9, .26 + .05 * Math.sin(i * .9) + (i === 4 ? .04 : 0)); });
+    if (b === 6) { S.p(o + 1.9, false); S.p(o + 2.12, true); S.n(o + 2, 40, 2, .4); }
+  });
+  for (const [b, bt, m, d, v] of MEL) S.n(b * 4 + bt, m, d * .96, v);
+  S.p(31.9, false); S.p(32.15, true);
+  [33, 40, 45, 52, 57, 60, 64, 69].forEach((m, i) => S.n(32.3 + i * .16 + i * i * .012, m, 7, .3 + .02 * i)); S.n(34.6, 88, 4, .3);
+  S.p(39.6, false);
+  return fin(S, 3.5, { id: 'nocturne-1', group: G, title: 'Nocturne I', label: 'I', hint: 'the theme: melody over pedalled arpeggios, A minor' });
+}
+
+/* II: in A major, in a 12/8 lilt. The left hand rocks in triplets, the melody gains a second voice in thirds and sixths.
+   harmony: A – F♯m7 – D(add9) – E7 – A/C♯ – Dmaj7 – Bm7 → E7 – A */
+function maggiore() {
+  const S = score({ seed: 102, tempo: [[0, 58], [14, 62], [24, 60], [28, 52], [32, 48]] });
+  const MAJ = { 0: 1, 5: 6, 7: 8 };                                        // C→C♯, F→F♯, G→G♯
+  const sw = x => { const i = Math.floor(x + 1e-9), f = x - i; return i + (Math.abs(f - .5) < 1e-6 ? 2 / 3 : f); };   // straight eighths → long-short triplets
+  const LH = [[45, 52, 57, 61, 64], [42, 49, 52, 57, 61], [38, 45, 52, 54, 57], [40, 47, 50, 56, 59], [37, 45, 52, 57, 61], [38, 45, 49, 54, 57], [35, 42, 45, 50, 54], [33, 45, 52, 57, 61]];
+  const E7 = [40, 47, 50, 56, 59], WAVE = [0, 1, 2, 3, 4, 3, 2, 3, 4, 3, 2, 1];
+  for (let bar = 0; bar < 8; bar++) {
+    const o = bar * 4; if (bar) S.p(o - .08, false); S.p(o + .12, true);
+    if (bar === 6) { S.p(o + 1.92, false); S.p(o + 2.1, true); }
+    for (let i = 0; i < 12; i++) {
+      const second = bar === 6 && i >= 6, v = second ? E7 : LH[bar], k = second ? WAVE[i - 6] : WAVE[i], b = o + i / 3;
+      const end = o + (bar === 6 && !second ? 2 : 4);
+      S.n(b, v[k], k === 0 ? end - b : 1, k === 0 ? .38 : .2 + (i % 3 === 0 ? .03 : 0) + .03 * Math.sin(i * .7));
+    }
+  }
+  for (const [bar, bt, m, d, v] of MEL) {
+    const p = m % 12, mm = m - p + (MAJ[p] ?? p), b = bar * 4 + sw(bt), e = bar * 4 + sw(bt + d);
+    S.n(b, mm, (e - b) * .97, v + .05);
+  }
+  [[6, 73, 2, .4], [8, 74, 2, .42], [18, 73, 1.6, .46], [20, 73, 2, .4]].forEach(([b, m, d, v]) => S.n(b, m, d, v));   // the second voice
+  S.p(31.92, false); S.p(32.12, true);
+  [33, 40, 45, 52, 57, 61, 64, 69].forEach((m, i) => S.n(32.3 + i * .16 + i * i * .012, m, 6, .28 + .02 * i)); S.n(34.6, 85, 3.5, .24); S.n(35.2, 88, 3, .22);
+  S.p(38.5, false);
+  return fin(S, 3, { id: 'nocturne-2', group: G, title: 'Nocturne II · maggiore', label: 'II · maggiore', hint: 'the theme in A major, rocking 12/8 left hand, melody in thirds and sixths' });
+}
+
+/* III: the melody moves down to the tenor (the warm middle of the piano); the right hand answers with soft
+   off-beat chords above it, the bass holds the harmony. */
+function tenor() {
+  const S = score({ seed: 203, tempo: [[0, 54], [28, 52], [32, 40]] });
+  const UP = [[72, 76, 81], [72, 76, 81], [74, 77, 81], [74, 80, 83], [72, 76, 79], [71, 76, 81], [74, 77, 81], [72, 76, 81]], E7UP = [74, 80, 83];
+  BARS.forEach(([root], bar) => {
+    const o = bar * 4; if (bar) S.p(o - .08, false); S.p(o + .12, true);
+    S.n(o, root, 4, .4); if (bar === 0 || bar === 4) S.n(o + .02, root - 12, 4, .28);
+    if (bar === 6) { S.p(o + 1.92, false); S.p(o + 2.1, true); S.n(o + 2, 40, 2, .38); S.n(o + 2.02, 28, 2, .26); }
+    else S.n(o + 2, root + 7, 2, .24);
+    [.5, 1.5, 2.5, 3.5].forEach((x, i) => {
+      if (bar === 7 && x > 2) return;
+      const ch = bar === 6 && x > 2 ? E7UP : UP[bar];
+      ch.forEach((m, k) => S.n(o + x + k * .01, m, .4, [.17, .15, .18, .14][i] + (k === 2 ? .02 : 0)));
+    });
+  });
+  for (const [bar, bt, m, d, v] of MEL) S.n(bar * 4 + bt, m - 12, d * .97, v + .06);
+  S.p(31.92, false); S.p(32.12, true);
+  [33, 45, 52, 57, 60, 64].forEach((m, i) => S.n(32.25 + i * .14, m, 6, .28 + .02 * i));
+  [81, 84, 88].forEach((m, i) => S.n(34.2 + i * .22, m, 4, .2 - .02 * i));
+  S.p(39, false);
+  return fin(S, 3, { id: 'nocturne-3', group: G, title: 'Nocturne III · in the tenor', label: 'III · tenor', hint: 'melody in the warm middle register, soft off-beat chords above' });
+}
+
+/* IV: memory. Very slow and breathing: deep open fifths, a soft inner third and seventh, the melody thinned out and
+   doubled at the octave, a few distant echoes. Lots of pedal and air. */
+function memory() {
+  const tempo = []; for (let k = 0; k < 8; k++) tempo.push([k * 4, 48], [k * 4 + 3.4, 41]); tempo.push([32, 40]);
+  const S = score({ seed: 304, tempo, jitter: .03 });
+  const BASS = [[33, 40], [29, 36], [26, 33], [28, 35], [36, 43], [29, 36], [35, 41], [33, 40]];
+  const SHELL = [[60, 67], [57, 64], [53, 60], [56, 62], [52, 59], [57, 64], [50, 57], [60, 67]];
+  const LINE = [[0, 0, 76, 3], [0, 3, 71, 1], [1, 0, 69, 1.5], [1, 1.5, 72, .5], [1, 2, 76, 2], [2, 0, 77, 2], [2, 2, 76, 1], [2, 3, 69, 1], [3, 0, 71, 3], [3, 3, 74, 1],
+    [4, 0, 72, 1], [4, 1, 76, 1], [4, 2, 81, 2], [5, 0, 76, 2], [5, 2, 71, 1], [5, 3, 72, 1], [6, 0, 74, 2], [6, 2, 76, 1], [6, 3, 74, 1], [7, 0, 72, 1], [7, 1, 71, 1], [7, 2, 69, 2]];
+  BASS.forEach(([a, b], bar) => {
+    const o = bar * 4; if (bar) S.p(o - .06, false); S.p(o + .1, true);
+    S.n(o, a, 4, .4); S.n(o + .03, b, 4, .31);
+    if (bar === 6) {
+      S.n(o + .75, 50, 1.2, .21); S.n(o + .8, 57, 1.1, .19);
+      S.p(o + 1.94, false); S.p(o + 2.1, true); S.n(o + 2, 28, 2, .36); S.n(o + 2.03, 35, 2, .27); S.n(o + 2.5, 56, 1.5, .2); S.n(o + 2.55, 62, 1.4, .18);
+    } else { S.n(o + 1.5, SHELL[bar][0], 2.5, .21); S.n(o + 1.56, SHELL[bar][1], 2.4, .19); }
+  });
+  for (const [bar, bt, m, d] of LINE) { const b = bar * 4 + bt, v = .34 + .1 * Math.sin(Math.PI * b / 32); S.n(b, m, d * .98, v); S.n(b, m + 12, d * .98, v - .03); }
+  [[7.5, 100], [15.5, 98], [31.5, 93]].forEach(([b, m]) => S.n(b, m, 1.5, .15));                       // echoes
+  S.p(31.94, false); S.p(32.1, true);
+  S.n(32, 21, 6, .36); S.n(32.04, 33, 6, .29);
+  [57, 60, 64].forEach((m, i) => S.n(32.6 + i * .2, m, 5, .2));
+  S.n(34.2, 88, 4, .16); S.n(34.5, 93, 4, .14);
+  S.p(38.5, false);
+  return fin(S, 3, { id: 'nocturne-4', group: G, title: 'Nocturne IV · memory', label: 'IV · memory', hint: 'very slow, sparse octaves over deep fifths, rubato, long pedal' });
+}
+
+/* V: agitato, in D minor. Rolling sextuplets over two octaves in the left hand, the melody in octaves, filled into
+   chords at the climax, then subsiding. */
+function agitato() {
+  const S = score({ seed: 405, jitter: .008, tempo: [[0, 66], [14, 72], [18, 74], [21, 68], [28, 60], [32, 44]] });
+  const LH = [[38, 45, 50, 53, 57, 62], [34, 41, 46, 50, 53, 57], [31, 38, 43, 46, 50, 57], [33, 40, 45, 49, 52, 55], [29, 41, 48, 53, 57, 60], [34, 41, 45, 50, 52, 57], [28, 34, 40, 43, 46, 50], [26, 33, 38, 41, 45, 50]];
+  const A7 = [33, 40, 45, 49, 52, 55], TRI = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+  const PCS = [[2, 5, 9], [10, 2, 5], [7, 10, 2], [9, 1, 4, 7], [5, 9, 0], [10, 2, 5], [4, 7, 10, 2], [2, 5, 9]];  // chord tones that may fill the octaves
+  const DYN = [.36, .42, .52, .62, .8, .62, .48, .36];
+  for (let bar = 0; bar < 8; bar++) {
+    const o = bar * 4; if (bar) S.p(o - .06, false); S.p(o + .1, true);
+    if (bar === 6) { S.p(o + 1.94, false); S.p(o + 2.1, true); }
+    for (let i = 0; i < 24; i++) {
+      if (bar === 7 && i >= 18) break;
+      const half = bar === 6 && i >= 12, v = half ? A7 : LH[bar], j = half ? i - 12 : i, k = TRI[j % 10], b = o + i / 6;
+      const end = o + (bar === 6 && !half ? 2 : 4);
+      S.n(b, v[k], k === 0 ? end - b : .4, DYN[bar] * .6 + (j % 6 === 0 ? .07 : 0) + (k === 0 ? .05 : 0));
+    }
+  }
+  for (const [bar, bt, m, d, v0] of MEL) {
+    const b = bar * 4 + bt, lo = m - 7, hi = m + 5, v = DYN[bar] + .1 + (v0 - .55) * .5;
+    S.n(b, lo, d * .95, v); S.n(b, hi, d * .95, v - .03);
+    if (bar >= 2 && bar <= 5 && d >= 1) {
+      let last = hi; const fill = [];
+      for (let x = hi - 3; x >= lo + 3 && fill.length < 2; x--) if (PCS[bar].includes(x % 12) && last - x >= 3) { fill.push(x); last = x; }
+      fill.forEach(x => S.n(b + .01, x, d * .95, v - .12));
+    }
+  }
+  S.p(31.94, false); S.p(32.1, true);
+  [26, 33, 38, 45, 50, 53].forEach((m, i) => S.n(32 + i * .1, m, 6, .34 - .02 * i));
+  [62, 65, 69, 74].forEach((m, i) => S.n(33.6 + i * .12, m, 5, .2));
+  S.p(38, false);
+  return fin(S, 3, { id: 'nocturne-5', group: G, title: 'Nocturne V · agitato', label: 'V · agitato', hint: 'D minor, rolling left-hand sextuplets, melody in octaves, builds to forte' });
+}
+
+const nocturnes = () => [theme(), maggiore(), tenor(), memory(), agitato()];
+return { nocturnes };
+})();
+
+/* ---------- demos/chords.js ---------- */
+const __demos_chords = (() => {
+const { score, fin } = __demos_score;
+/* Slow chords: sustained voicings for hearing the sound of chords, the long decay and the pedal resonance. */
+
+const G = 'Slow chords';
+
+/* I: soft wide voicings in D♭, each answered by a high note */
+function wide() {
+  const S = score({ bpm: 50, seed: 23 });
+  const ch = [[[37, 44, 53], [60, 63, 68, 77]], [[34, 46, 53], [61, 63, 68, 72]], [[30, 42, 49], [58, 60, 65, 68]], [[32, 44, 51], [54, 61, 65, 70]], [[25, 37, 44, 53], [58, 63, 65, 68, 75]]];
+  ch.forEach(([lh, rh], i) => {
+    const o = i * 4; if (i) S.p(o - .12, false); S.p(o + .1, true);
+    lh.concat(rh).forEach((m, k) => S.n(o + k * .055, m, 3.7, (k < lh.length ? .34 : .3) + (k === lh.length + rh.length - 1 ? .16 : 0)));
+    const top = rh[rh.length - 1]; S.n(o + 2.25, top + 12, 1.6, .3); if (i % 2 === 0) S.n(o + 3, rh[1] + 12, 1, .24); else S.n(o + 3.25, rh[2] + 12, .75, .22);
+  });
+  S.p(23.5, false);
+  return fin(S, 3, { id: 'chords-1', group: G, title: 'Slow chords I', label: 'I', hint: 'soft wide voicings in D♭, pedal, long tails' });
+}
+
+/* II: open fifths and fourths, no thirds in the bass: Dsus – B♭maj9 – Csus2 – Fmaj7 – Gadd9 – Dsus2 */
+function openFifths() {
+  const S = score({ seed: 211, tempo: [[0, 44], [20, 44], [24, 38]] });
+  const CH = [[38, 45, 52, 57, 62, 67, 72], [34, 41, 48, 57, 62, 65, 69], [36, 43, 50, 55, 62, 67, 72], [29, 41, 48, 57, 60, 64, 69], [31, 43, 50, 57, 59, 62, 67], [26, 38, 45, 52, 57, 62, 64, 69]];
+  const TOP = [76, 74, 79, 76, 74, 81], DYN = [.3, .34, .38, .42, .36, .28];
+  CH.forEach((c, i) => {
+    const o = i * 4; if (i) S.p(o - .1, false); S.p(o + .1, true);
+    S.chord(o, c, i === 5 ? 8 : 3.8, DYN[i], .045, .06);
+    S.n(o + 2.5, TOP[i], 1.5, DYN[i] - .06);
+  });
+  S.p(29.5, false);
+  return fin(S, 3, { id: 'chords-2', group: G, title: 'Slow chords II · open fifths', label: 'II · open fifths', hint: 'suspended quartal voicings over open fifths, modal D' });
+}
+
+/* III: low and dark, C minor: Cm(add9) – A♭maj7♯11 – Fm9 – Gsus → G7♭9 – Cm. The bass strings at work. */
+function lowDark() {
+  const S = score({ seed: 223, tempo: [[0, 40], [16, 40], [20, 34]] });
+  const steps = [[0, [24, 36, 43, 51, 55, 62], .26], [4, [32, 44, 51, 55, 60, 62], .34], [8, [29, 41, 48, 51, 56, 60, 67], .5], [12, [31, 43, 50, 53, 60, 65], .44], [14, [31, 43, 53, 59, 68], .36], [16, [24, 36, 43, 48, 51, 55, 63], .3]];
+  steps.forEach(([b, c, v], i) => {
+    if (i) S.p(b - .08, false); S.p(b + .1, true);
+    S.chord(b, c, i === steps.length - 1 ? 6 : steps[i + 1][0] - b - .1, v, .05, .05);
+  });
+  S.n(18, 79, 3, .15); S.n(18.4, 84, 3, .13);
+  S.p(22.5, false);
+  return fin(S, 3, { id: 'chords-3', group: G, title: 'Slow chords III · low and dark', label: 'III · low and dark', hint: 'C minor in the bass register, swelling to mezzo-forte and back' });
+}
+
+/* IV: a chorale in F, four voices with the bass doubled, legato pedalling (lift as the new chord sounds).
+   F – B♭/D – C/E – F – Dm – Gm7 – C7sus – C7 ‖ F/A – B♭ – B♭m – F/C – C7 – F */
+function chorale() {
+  const S = score({ seed: 237, jitter: .01, tempo: [[0, 52], [22, 50], [28, 40]] });
+  const CH = [[41, 60, 65, 69], [38, 62, 65, 70], [40, 60, 64, 72], [41, 57, 65, 72], [38, 57, 65, 74], [43, 58, 65, 74], [36, 58, 65, 72], [36, 58, 64, 72],
+    [45, 60, 65, 72], [46, 62, 65, 74], [46, 61, 65, 73], [48, 57, 60, 65, 72], [36, 48, 55, 58, 64, 70], [29, 41, 57, 60, 65, 69]];
+  const LEN = [2, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 8], DYN = [.32, .36, .4, .38, .44, .48, .44, .36, .34, .42, .4, .36, .32, .28];
+  const TIE = new Set([7, 10]);                                           // common tones are held into these chords, not restruck
+  const LOW = new Set([0, 3, 4, 5, 9, 10]);                               // root-position chords get the bass doubled an octave down
+  const voiced = (c, i) => LOW.has(i) ? [c[0] - 12, ...c] : c;
+  const start = []; let b = 0; for (const l of LEN) { start.push(b); b += l; }
+  CH.forEach((c, i) => {
+    const notes = voiced(c, i), o = start[i], roll = i === CH.length - 1 ? .06 : .012;
+    if (i) { S.p(o + .02, false); S.p(o + .16, true); } else S.p(.1, true);
+    const held = TIE.has(i + 1) ? voiced(CH[i + 1], i + 1) : [], prev = TIE.has(i) ? voiced(CH[i - 1], i - 1) : [];
+    notes.forEach((m, k) => { if (!prev.includes(m)) S.n(o + k * roll, m, LEN[i] + (held.includes(m) ? LEN[i + 1] : 0) - k * roll, DYN[i] + (k === notes.length - 1 ? .06 : 0)); });
+  });
+  S.p(b - .5, false);
+  return fin(S, 3, { id: 'chords-4', group: G, title: 'Slow chords IV · chorale', label: 'IV · chorale', hint: 'four-part chorale in F, legato pedalling, minor-iv turn' });
+}
+
+/* V: high and glassy, E major: Emaj9 – C♯m9 – Amaj7♯11 – B9sus – Emaj9, open voicings in the treble with glints above */
+function glassy() {
+  const S = score({ seed: 251, tempo: [[0, 46], [16, 46], [20, 38]] });
+  const CH = [[[52, 59, 64], [75, 78, 80, 83]], [[49, 56, 61], [71, 75, 76, 80]], [[45, 52, 57], [68, 73, 75, 80]], [[47, 54, 59], [69, 73, 76, 81]], [[40, 52, 59], [75, 78, 80, 83, 87]]];
+  const GLINT = [[87, 92, 95], [88, 92, 87], [85, 92, 87], [85, 88, 93], [90, 92, 99]], DYN = [.3, .28, .34, .36, .26];
+  CH.forEach(([lh, rh], i) => {
+    const o = i * 4, last = i === CH.length - 1; if (i) S.p(o - .1, false); S.p(o + .1, true);
+    S.chord(o, lh, last ? 7 : 3.8, DYN[i] + .04, .04);
+    S.chord(o + .12, rh, last ? 7 : 3.7, DYN[i], .05, .05);
+    GLINT[i].forEach((m, k) => S.n(o + 2 + k * .5 + (k === 2 ? .25 : 0), m, 1.5, .2 - .025 * k));
+  });
+  S.p(23, false);
+  return fin(S, 3, { id: 'chords-5', group: G, title: 'Slow chords V · high and glassy', label: 'V · high and glassy', hint: 'E major in the treble, open voicings, glints near the top' });
+}
+
+const chords = () => [wide(), openFifths(), lowDark(), chorale(), glassy()];
+return { chords };
+})();
+
+/* ---------- demos/runs.js ---------- */
+const __demos_runs = (() => {
+const { score, fin } = __demos_score;
+/* Runs: fast passage work, for hearing attacks, evenness across the registers, dampers and pedal wash. */
+
+const G = 'Runs';
+
+/* I: A♭maj7 arpeggio over five octaves and back, pedalled, swelling in the middle */
+function arpeggio() {
+  const S = score({ bpm: 96, seed: 47 }); let b = 0; const run = [];
+  for (let o = 0; o < 5; o++) for (const s of [0, 4, 7, 11]) run.push(32 + o * 12 + s);
+  const up = run.concat([92]), all = up.concat(up.slice(0, -1).reverse());
+  S.p(0, true); all.forEach((m, i) => { S.n(b, m, .3, .32 + .5 * Math.sin(Math.PI * i / all.length)); b += .25; }); S.p(b + .5, false);
+  return fin(S, 2.5, { id: 'run-1', group: G, title: 'Run I · arpeggio', label: 'I · arpeggio', hint: 'pedalled A♭maj7 arpeggio over five octaves, then the dampers fall' });
+}
+
+/* II: D harmonic minor in octaves, three octaves up and down with no pedal, then contrary motion to a full chord */
+function scales() {
+  const S = score({ bpm: 120, seed: 512, jitter: .006 });
+  const HM = [0, 2, 3, 5, 7, 8, 11], deg = k => 38 + 12 * Math.floor(k / 7) + HM[((k % 7) + 7) % 7], N = 21;
+  const steps = []; for (let k = 0; k <= N; k++) steps.push(k); for (let k = N - 1; k >= 0; k--) steps.push(k);
+  let b = 0;
+  steps.forEach((k, i) => { const x = i <= N ? i / N : (steps.length - 1 - i) / N, v = .28 + .55 * x; S.n(b, deg(k), .3, v); S.n(b, deg(k) + 12, .3, v - .03); b += .25; });
+  b += .75; S.n(b, deg(14), .3, .35); b += .25;
+  for (let j = 1; j <= 14; j++) { const v = .35 + .45 * j / 14; S.n(b, deg(14 + j), .3, v); S.n(b, deg(14 - j), .3, v); b += .25; }
+  b += .25; S.p(b - .05, true); S.chord(b, [26, 38, 50, 57, 62, 65, 69, 74, 86], 4, .8, .01); S.p(b + 4.5, false);
+  return fin(S, 2.5, { id: 'run-2', group: G, title: 'Run II · scales in octaves', label: 'II · scales', hint: 'D harmonic minor in octaves, dry, crescendo and back; contrary motion to a chord' });
+}
+
+/* III: a diminished seventh falls from the top of the keyboard into C minor; a quiet C minor shimmer falls over
+   the ringing chord; F♯°7 rises to G7 and home */
+function cascade() {
+  const S = score({ bpm: 60, seed: 523, jitter: .004 });       // at 60 bpm a beat is a second
+  S.p(0, true);
+  let i = 0; for (let m = 107; m >= 35; m -= 3, i++) S.n(i / 16, m, .5, .3 + .5 * i / 24);
+  let t = 25 / 16 + .06;
+  S.p(t - .03, false); S.p(t + .1, true); S.chord(t, [24, 36, 43, 48, 51, 55, 60], 3, .84, .008);
+  t += 1.3; [108, 103, 99, 96, 91, 87, 84, 79, 75, 72, 67, 63, 60].forEach((m, k) => S.n(t + k / 12, m, .5, .3 - .01 * k));
+  t += 13 / 12 + .5;
+  S.p(t - .03, false); S.p(t + .1, true); [42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75].forEach((m, k) => S.n(t + k / 14, m, .4, .32 + .03 * k));
+  t += 12 / 14 + .06;
+  S.p(t - .03, false); S.p(t + .1, true); S.chord(t, [31, 43, 50, 53, 59, 65, 71], 1.2, .74, .006);
+  t += 1.25;
+  S.p(t - .03, false); S.p(t + .1, true); S.chord(t, [24, 36, 43, 51, 55, 60, 63, 72], 4, .62, .02);
+  S.p(t + 4.4, false);
+  return fin(S, 2.5, { id: 'run-3', group: G, title: 'Run III · cascade', label: 'III · cascade', hint: 'diminished seventh falling from the top into C minor, pedalled, loud to soft' });
+}
+
+/* IV: very fast, very soft black-key (pentatonic) ripples over a low F♯, Debussy-like water */
+function ripples() {
+  const S = score({ bpm: 60, seed: 534, jitter: .003, velJitter: .04 });
+  const PC = [1, 3, 6, 8, 10], keys = (lo, hi) => { const a = []; for (let m = lo; m <= hi; m++) if (PC.includes(m % 12)) a.push(m); return a; };
+  const wave = (t, lo, hi, back, rate, v0, v1) => {
+    const all = keys(lo, hi).concat(keys(back, hi).reverse().slice(1));
+    all.forEach((m, k) => S.n(t + k / rate, m, .35, v0 + (v1 - v0) * Math.sin(Math.PI * k / all.length)));
+    return t + all.length / rate;
+  };
+  S.p(0, true); S.n(0, 30, 6, .3); S.n(.02, 42, 6, .24);
+  let t = wave(.3, 49, 87, 61, 18, .14, .34);
+  t = wave(t + .25, 54, 94, 66, 20, .14, .38);
+  S.p(t + .1, false); S.p(t + .22, true); S.n(t + .2, 27, 5, .28); S.n(t + .22, 39, 5, .22);
+  t = wave(t + .4, 46, 92, 51, 18, .12, .3);
+  S.p(t + .1, false); S.p(t + .24, true);
+  S.chord(t + .25, [30, 42, 49, 54, 58, 61, 63, 68], 5, .3, .05, .04);
+  [85, 90, 94].forEach((m, k) => S.n(t + 1.4 + k * .3, m, 3, .15));
+  S.p(t + 6, false);
+  return fin(S, 2.5, { id: 'run-4', group: G, title: 'Run IV · pentatonic ripples', label: 'IV · ripples', hint: 'very fast, very soft black-key waves over a low F♯, pedalled' });
+}
+
+/* V: toccata in A minor. Repeated notes, a growing trill on the leading tone, a fast falling scale into a full chord. */
+function toccata() {
+  const S = score({ bpm: 132, seed: 545, jitter: .004 });
+  let b = 0;
+  for (let i = 0; i < 16; i++) S.n(b + i * .25, 69, .18, i % 4 ? .34 : .5);
+  for (let i = 0; i < 4; i++) { S.n(b + i, 45, .4, .44); S.n(b + i + .5, 52, .3, .3); }
+  b += 4;
+  for (let i = 0; i < 16; i++) S.n(b + i * .25, i < 8 ? 74 : 76, .18, i % 4 ? .38 : .55);
+  for (let i = 0; i < 4; i++) { S.n(b + i, i < 2 ? 38 : 40, .4, .46); S.n(b + i + .5, i < 2 ? 57 : 56, .3, .32); }
+  b += 4;
+  S.n(b, 28, 4, .5); S.n(b, 40, 4, .45);
+  for (let i = 0; i < 24; i++) S.n(b + i / 6, i % 2 ? 69 : 68, .14, .3 + .4 * i / 23);
+  b += 4;
+  const AHM = [0, 2, 3, 5, 7, 8, 11], deg = k => 45 + 12 * Math.floor(k / 7) + AHM[((k % 7) + 7) % 7];
+  for (let k = 25, j = 0; k >= 0; k--, j++) S.n(b + j / 6, deg(k), .2, .45 + .35 * j / 25);
+  b += 26 / 6 + 1 / 6;
+  S.p(b - .05, true); S.chord(b, [33, 45, 52, 57, 60, 64, 69, 72, 76], 4, .9, .008); S.p(b + 4.5, false);
+  return fin(S, 2.5, { id: 'run-5', group: G, title: 'Run V · toccata', label: 'V · toccata', hint: 'repeated notes, a growing trill, a fast falling scale into a full A minor chord' });
+}
+
+const runs = () => [arpeggio(), scales(), cascade(), ripples(), toccata()];
+return { runs };
+})();
+
+/* ---------- demos/studies.js ---------- */
+const __demos_studies = (() => {
+const { score, fin } = __demos_score;
+/* Short studies of one aspect of the instrument at a time. */
+
+const G = 'Studies';
+
+/* staccato chords loud then soft (how the dampers stop the strings), then the same chord held */
+function staccato() {
+  const S = score({ bpm: 96, seed: 556 }); let b = 0;
+  const CH = [[[44, 51, 56, 60, 63], .7], [[42, 49, 54, 58, 61], .55], [[40, 47, 52, 56, 59], .7], [[37, 44, 49, 53, 56], .85]];
+  for (const [c, v] of CH) { c.forEach(m => S.n(b, m, .22, v)); b += 1; }
+  b += 1;
+  for (const [c, v] of CH) { c.forEach(m => S.n(b, m, .22, v * .4)); b += 1; }
+  b += .5; [37, 44, 49, 53, 56, 61, 65, 68].forEach((m, i) => S.n(b + i * .02, m, 4, .6));
+  return fin(S, 2.5, { id: 'staccato', group: G, title: 'Staccato', label: 'Staccato', hint: 'short chords loud, then soft (damper release), then held' });
+}
+
+/* one key pp→ff, a chord pp→ff, every octave, a hard bass fifth under soft treble */
+function dynamics() {
+  const S = score({ bpm: 60, seed: 31 }); let b = 0;
+  for (const v of [.1, .2, .32, .45, .6, .75, .9, 1]) { S.n(b, 60, 1, v); b += 1.1; }
+  b += .6; for (const v of [.15, .4, .7, 1]) { [48, 55, 60, 64, 67].forEach((m, i) => S.n(b + i * .012, m, 1.5, v)); b += 1.8; }
+  b += .4; for (const m of [21, 33, 45, 57, 69, 81, 93, 105, 108]) { S.n(b, m, .95, .62); b += 1; }
+  b += .4; S.p(b - .1, true); S.n(b, 28, 5, .95); S.n(b + .01, 35, 5, .9); S.n(b + 1.6, 100, 2, .25); S.n(b + 2.1, 96, 2, .22); S.n(b + 2.6, 91, 2, .25); S.p(b + 5.2, false);
+  return fin(S, 2.5, { id: 'dynamics', group: G, title: 'Dynamics & registers', label: 'Dynamics & registers', hint: 'one key pp→ff, a chord pp→ff, every octave, bass fifth' });
+}
+
+const studies = () => [staccato(), dynamics()];
+return { studies };
+})();
+
+/* ---------- demos/index.js ---------- */
+const __demos_index = (() => {
+const { nocturnes } = __demos_nocturnes;
+const { chords } = __demos_chords;
+const { runs } = __demos_runs;
+const { studies } = __demos_studies;
+/* All demo pieces, in display order, keyed by id. Computed once (it takes a few milliseconds). */
+
+let cache = null;
+function demos() {
+  if (!cache) cache = Object.fromEntries([...nocturnes(), ...chords(), ...runs(), ...studies()].map(d => [d.id, d]));
+  return cache;
+}
+return { demos };
+})();
+
+/* ---------- kit.js ---------- */
+const __kit = (() => {
+const { BASE, PRESETS, BAKED, params } = __engine_presets;
+const { makeBody, makeKnock } = __engine_body;
+const { tuning } = __engine_tuning;
+const { synthNote } = __engine_note;
+const { noiseIR, resonanceIR } = __engine_impulse;
+const { outputStage } = __engine_audio;
+const { Piano } = __engine_piano;
+const { SynthPiano } = __engine_synth_piano;
+const { MODELS, create } = __engine_instruments;
+const { schedule } = __engine_schedule;
+const { offline: render, wav } = __engine_offline;
+const { demos } = __demos_index;
+/* PianoKit: the engine's public face, used by the page, by the tools in tools/ and from the browser console. */
+
+/* offline({ demo: 'nocturne-1', model: 'grand', params: {...}, sampleRate }) → { buf, ... }; or give notes/ped instead of demo */
+function offline(job) {
+  if (job.demo && !demos()[job.demo]) throw new Error(`unknown demo "${job.demo}"; known: ${Object.keys(demos()).join(', ')}`);
+  return render(job, job.demo ? demos()[job.demo] : null);
+}
+
+const PianoKit = {
+  BASE, PRESETS, BAKED, MODELS, params, create, Piano, SynthPiano, outputStage, schedule, demos, offline, wav,
+  synthNote, makeBody, makeKnock, tuning, noiseIR, resonanceIR,
+};
+return { PianoKit };
+})();
+
+/* ---------- ui/keyboard.js ---------- */
+const __ui_keyboard = (() => {
+/* The 88-key on-screen keyboard. Pointer input (mouse, touch, pen, several at once); lower on a key plays harder. */
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+
+function keyboard(el, { onDown, onUp }) {
+  const keys = {}, WW = 100 / 52; let wi = 0;
+  for (let m = 21; m <= 108; m++) {
+    const k = document.createElement('div'); k.dataset.m = m;
+    if (isBlack(m)) { k.className = 'key b'; k.style.left = (wi * WW - WW * .32) + '%'; k.style.width = (WW * .64) + '%'; }
+    else { k.className = 'key w' + (m % 12 === 0 ? ' c' : ''); k.style.left = (wi * WW) + '%'; k.style.width = WW + '%'; if (m % 12 === 0) k.dataset.n = 'C' + (m / 12 - 1); wi++; }
+    el.appendChild(k); keys[m] = k;
+  }
+  const keyAt = ev => {
+    const k = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (!k || !k.dataset || !k.dataset.m || k.parentNode !== el) return null;
+    const r = k.getBoundingClientRect(); return { m: +k.dataset.m, v: Math.min(1, Math.max(.08, .1 + .95 * (ev.clientY - r.top) / r.height)) };
+  };
+  const ptr = new Map();
+  el.addEventListener('pointerdown', ev => { ev.preventDefault(); el.setPointerCapture(ev.pointerId); const k = keyAt(ev); if (k) { ptr.set(ev.pointerId, k.m); onDown(k.m, k.v); } });
+  el.addEventListener('pointermove', ev => { if (!ptr.has(ev.pointerId)) return; const k = keyAt(ev), cur = ptr.get(ev.pointerId); if (k && k.m !== cur) { onUp(cur); ptr.set(ev.pointerId, k.m); onDown(k.m, k.v); } });
+  const end = ev => { if (ptr.has(ev.pointerId)) { onUp(ptr.get(ev.pointerId)); ptr.delete(ev.pointerId); } };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  return { keys, light: (m, on) => { const k = keys[m]; if (k) k.classList.toggle('down', on); } };
+}
+return { keyboard };
+})();
+
+/* ---------- ui/sliders.js ---------- */
+const __ui_sliders = (() => {
+/* A labelled range slider with its value readout. def = [key, label, min, max, step] */
+function slider(host, [key, label, min, max, step], onInput) {
+  const fmt = v => (+v).toFixed(step >= 1 ? 0 : 2);
+  const d = document.createElement('div'); d.className = 'sl';
+  d.innerHTML = `<label for="s-${key}"></label><output id="o-${key}"></output><input id="s-${key}" type="range" min="${min}" max="${max}" step="${step}">`;
+  d.querySelector('label').textContent = label; host.appendChild(d);
+  const inp = d.querySelector('input'), out = d.querySelector('output');
+  inp.oninput = () => { out.textContent = fmt(inp.value); onInput(key, +inp.value); };
+  return { key, inp, set: v => { inp.value = v; out.textContent = fmt(v); } };
+}
+return { slider };
+})();
+
+/* ---------- ui/app.js ---------- */
+const __ui_app = (() => {
+const { PianoKit: K } = __kit;
+const { keyboard } = __ui_keyboard;
+const { slider } = __ui_sliders;
+/* The lab page: model cards, demo pieces, keyboard, computer keys, MIDI, sliders, WAV export. */
+
+const BUILD = [['hard', 'Hammer hardness', 0, 1, .01], ['detune', 'Unison detune (cents)', 0, 8, .05], ['decay', 'Sustain length', .3, 2, .01], ['inharm', 'String stiffness', 0, 3, .05], ['knock', 'Hammer and action noise', 0, 4, .05], ['tilt', 'Tone tilt (dB/oct)', -2, 2, .05], ['tune', 'Tuning (cents)', -50, 50, 1]];
+const FX = [['level', 'Volume', 0, 3, .01], ['velTimbre', 'Touch curve (high = darker soft notes)', 1, 3.5, .05], ['room', 'Soundboard and room', 0, .8, .01], ['res', 'Pedal resonance', 0, 2.5, .05], ['hall', 'Big hall', 0, 1, .01], ['chorus', 'Chorus', 0, 1, .01], ['wow', 'Tape wow', 0, 1, .01]];
+const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 };
+
+function startLab() {
+  const $ = id => document.getElementById(id);
+  const MODELS = K.MODELS, DEMOS = K.demos(), FIRST = Object.keys(DEMOS)[0];
+  const S = { ctx: null, master: null, hallSend: null, inst: null, model: 'grand', over: {}, hall: K.params('grand').hall, token: 0, demo: null, demoT0: 0, demoEnd: 0, demoVoices: [], marks: [], octave: 60, touch: .62, held: new Map(), keys: {}, pedal: false, rebuildTimer: 0 };
+  const demoButtons = () => document.querySelectorAll('#demos button');
+
+  /* ---------- model cards ---------- */
+  MODELS.forEach(({ id, label, note }, i) => {
+    const b = document.createElement('button'); b.className = 'card' + (id === 'synth' ? ' old' : ''); b.dataset.id = id;
+    b.innerHTML = `<kbd>${i + 1}</kbd><b></b><span></span>`; b.querySelector('b').textContent = label; b.querySelector('span').textContent = note;
+    b.onclick = () => choose(id); $('cards').appendChild(b);
+  });
+
+  /* ---------- demo pieces, one row per group ---------- */
+  const groups = [...new Set(Object.values(DEMOS).map(d => d.group))];
+  for (const g of groups) {
+    const row = document.createElement('div'); row.className = 'dg';
+    const h = document.createElement('span'); h.className = 'dgl'; h.textContent = g; row.appendChild(h);
+    for (const d of Object.values(DEMOS)) if (d.group === g) {
+      const b = document.createElement('button'); b.className = 'demo'; b.dataset.id = d.id; b.textContent = d.label; b.title = d.hint;
+      b.onclick = () => playDemo(d.id); b.onmouseenter = b.onfocus = () => hint(d.id); b.onmouseleave = b.onblur = () => hint(S.demo);
+      row.appendChild(b);
+    }
+    $('demos').appendChild(row);
+  }
+  function hint(id) { const d = id && DEMOS[id]; $('dhint').textContent = d ? `${d.title} — ${d.hint} (${Math.round(d.dur)} s)` : 'Pick a piece. Hover for a description.'; }
+
+  /* ---------- sliders ---------- */
+  const sliders = {};
+  BUILD.forEach(def => sliders[def[0]] = slider($('sl-build'), def, (k, v) => { S.over[k] = v; clearTimeout(S.rebuildTimer); S.rebuildTimer = setTimeout(() => rebuild(), 350); }));
+  FX.forEach(def => sliders[def[0]] = slider($('sl-fx'), def, (k, v) => { S.over[k] = v; if (k === 'hall') { S.hall = v; if (S.hallSend) S.hallSend.gain.setTargetAtTime(v, S.ctx.currentTime, .03); } else if (S.inst) S.inst.setFx({ [k]: v }); }));
+  function syncSliders() {
+    const P = K.params(S.model, S.over), synth = S.model === 'synth';
+    for (const [k, s] of Object.entries(sliders)) { s.set(k === 'hall' ? S.hall : P[k]); s.inp.disabled = synth && k !== 'level' && k !== 'hall'; }
+  }
+
+  /* ---------- keyboard, computer keys, pedal ---------- */
+  const kb = keyboard($('kb'), { onDown: down, onUp: up }); S.keys = kb.keys;
+  function down(m, v) { if (!S.inst || m < 21 || m > 108) return; if (S.ctx.state !== 'running') S.ctx.resume(); S.inst.noteOn(m, v); kb.light(m, true); }
+  function up(m) { if (!S.inst) return; S.inst.noteOff(m); kb.light(m, false); }
+  function setPedal(on) { if (S.pedal === on) return; S.pedal = on; $('ped').classList.toggle('on', on); if (S.inst) S.inst.pedal(on); }
+  const showOct = () => { $('oct').textContent = `— computer keys start at ${NAMES[S.octave % 12]}${Math.floor(S.octave / 12) - 1}, touch ${Math.round(S.touch * 100)}%`; };
+  addEventListener('keydown', ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) && ev.target.type !== 'range') return;
+    const k = ev.key.toLowerCase();
+    if (k === ' ') { ev.preventDefault(); if (!ev.repeat) setPedal(true); return; }
+    if (ev.repeat) return;
+    if (k in KEYMAP) { const m = S.octave + KEYMAP[k]; S.held.set(k, m); down(m, S.touch); }
+    else if (k === 'z') { S.octave = Math.max(24, S.octave - 12); showOct(); } else if (k === 'x') { S.octave = Math.min(84, S.octave + 12); showOct(); }
+    else if (k === 'c') { S.touch = Math.max(.1, S.touch - .1); showOct(); } else if (k === 'v') { S.touch = Math.min(1, S.touch + .1); showOct(); }
+    else if (k >= '1' && k <= String(MODELS.length)) choose(MODELS[+k - 1].id);
+    else if (k === 'escape') stopDemo();
+  });
+  addEventListener('keyup', ev => { const k = ev.key.toLowerCase(); if (k === ' ') setPedal(false); else if (S.held.has(k)) { up(S.held.get(k)); S.held.delete(k); } });
+  addEventListener('blur', () => { for (const m of S.held.values()) up(m); S.held.clear(); setPedal(false); });
+  $('ped').onpointerdown = () => setPedal(!S.pedal);
+
+  /* ---------- audio ---------- */
+  function boot() {
+    if (S.ctx) return;
+    const ctx = S.ctx = new AudioContext({ latencyHint: 'interactive' });
+    const st = K.outputStage(ctx), lim = st.limiter; S.master = st.input;
+    const hall = ctx.createConvolver(); hall.normalize = false; const ir = K.noiseIR(ctx.sampleRate, 7, [8, 6, 2.4], 9001, .05), b = new AudioBuffer({ length: ir[0].length, numberOfChannels: 2, sampleRate: ctx.sampleRate }); b.copyToChannel(ir[0], 0); b.copyToChannel(ir[1], 1); hall.buffer = b;
+    S.hallSend = ctx.createGain(); S.hallSend.gain.value = S.hall; S.master.connect(S.hallSend).connect(hall).connect(lim);   /* the hall goes through the same limiter */
+    $('gate').remove(); choose(S.model, true); requestAnimationFrame(frame);
+  }
+  $('begin').onclick = boot;
+
+  function status(t, frac) { $('status').textContent = t; $('bar').firstChild.style.width = (frac == null ? 0 : frac * 100) + '%'; }
+  /* build order: the keys a piece needs first, then outwards from middle C */
+  function order(first) { const seen = new Set(), out = []; const add = m => { if (m >= 21 && m <= 108 && !seen.has(m)) { seen.add(m); out.push(m); } }; (first || []).forEach(add); for (let d = 0; d < 50; d++) { add(60 + d); add(60 - d); } return out; }
+  function markCold() { const synth = S.model === 'synth'; for (let m = 21; m <= 108; m++) S.keys[m].classList.toggle('cold', !synth && !(S.inst && S.inst.cache.has(m))); }
+
+  function choose(id, force) {
+    if (!S.ctx) { S.model = id; return boot(); }
+    if (id === S.model && !force) return;
+    S.model = id; S.over = {}; S.hall = K.params(id).hall; S.hallSend.gain.setTargetAtTime(S.hall, S.ctx.currentTime, .03);
+    rebuild();
+  }
+  async function rebuild() {
+    const token = ++S.token, demo = S.demo; stopDemo(true);
+    if (S.inst) { const old = S.inst; old.panic(); setTimeout(() => old.dispose(), 400); }
+    for (const b of $('cards').children) b.classList.toggle('on', b.dataset.id === S.model);
+    S.inst = K.create(S.ctx, S.master, S.model, S.over); if (S.pedal) S.inst.pedal(true);
+    syncSliders(); markCold();
+    const label = MODELS.find(x => x.id === S.model).label;
+    if (demo) playDemo(demo);
+    if (S.model === 'synth') return status(label + ' — oscillators, nothing to build');
+    const list = order(demo ? DEMOS[demo].notes.map(n => n.m) : null), t0 = performance.now();
+    const ok = await S.inst.prebuild(list, f => { if (token === S.token) { status(`${label} — computing keys ${Math.round(f * 88)}/88`, f); if (Math.round(f * 88) % 8 === 0) markCold(); } }, () => token === S.token);
+    if (ok && token === S.token) { markCold(); status(`${label} — 88 keys ready in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(S.inst.bytes / 1048576).toFixed(0)} MB of generated samples`); }
+  }
+
+  /* ---------- demos ---------- */
+  async function playDemo(id) {
+    if (!S.ctx) boot();
+    stopDemo(true); const token = S.token, d = DEMOS[id], inst = S.inst; S.demo = id; hint(id);
+    for (const b of demoButtons()) b.classList.toggle('on', b.dataset.id === id);
+    if (S.ctx.state !== 'running') await S.ctx.resume();
+    await inst.prebuild([...new Set(d.notes.map(n => n.m))], null, () => token === S.token && S.demo === id && S.inst === inst);
+    if (token !== S.token || S.demo !== id || S.inst !== inst) return;
+    const t0 = S.ctx.currentTime + .12; S.demoT0 = t0; S.demoVoices = K.schedule(inst, d, t0);
+    S.marks = d.notes.map(n => ({ m: n.m, a: t0 + n.t, b: t0 + n.t + Math.max(.12, n.d) })); S.demoEnd = t0 + d.dur;
+  }
+  function stopDemo(keep) {
+    if (S.inst && S.demoVoices.length) { S.inst.panic(); S.inst.pedalAt(false); if (S.pedal) S.inst.pedalAt(true); }
+    S.demoVoices = []; for (const k of S.marks) kb.light(k.m, false); S.marks = [];
+    if (!keep) { S.demo = null; for (const b of demoButtons()) b.classList.remove('on'); hint(null); }
+  }
+  $('stop').onclick = () => stopDemo();
+  function frame() {
+    if (S.ctx && S.marks.length) {
+      const t = S.ctx.currentTime, on = new Set();
+      for (const k of S.marks) if (t >= k.a && t < k.b) on.add(k.m);
+      for (const k of S.marks) kb.light(k.m, on.has(k.m));
+      if (t > S.demoEnd) stopDemo();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- extras ---------- */
+  $('reset').onclick = () => { S.over = {}; S.hall = K.params(S.model).hall; if (S.hallSend) S.hallSend.gain.value = S.hall; if (S.ctx) rebuild(); else syncSliders(); };
+  $('copy').onclick = async () => {
+    const txt = JSON.stringify({ model: S.model, settings: Object.assign({ hall: S.hall }, S.over) });
+    try { await navigator.clipboard.writeText(txt); $('copied').textContent = 'copied: ' + txt; } catch (e) { $('copied').textContent = txt; }
+  };
+  $('wav').onclick = async () => {
+    const id = S.demo || FIRST, btn = $('wav'), was = btn.textContent; btn.disabled = true; btn.textContent = 'Rendering…';
+    try {
+      const params = Object.assign({}, S.over); delete params.hall;
+      const r = await K.offline({ demo: id, model: S.model, params, sampleRate: 48000 }), a = document.createElement('a');
+      a.href = URL.createObjectURL(K.wav(r.buf)); a.download = `piano-lab-${S.model}-${id}.wav`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } finally { btn.disabled = false; btn.textContent = was; }
+  };
+  if (navigator.requestMIDIAccess) {
+    $('midi').hidden = false;
+    $('midi').onclick = async () => {
+      try {
+        const acc = await navigator.requestMIDIAccess(); let n = 0;
+        const hook = () => { n = 0; for (const inp of acc.inputs.values()) { n++; inp.onmidimessage = ev => { const [st, d1, d2] = ev.data, c = st & 0xf0; if (c === 0x90 && d2 > 0) down(d1, Math.pow(d2 / 127, 1.15)); else if (c === 0x80 || c === 0x90) up(d1); else if (c === 0xb0 && d1 === 64) setPedal(d2 >= 64); }; } $('midi').textContent = n ? `MIDI: ${n} input${n > 1 ? 's' : ''} connected` : 'MIDI: no inputs found'; $('midi').classList.toggle('on', n > 0); };
+        acc.onstatechange = hook; hook(); if (!S.ctx) boot();
+      } catch (e) { $('midi').textContent = 'MIDI not permitted'; }
+    };
+  }
+  syncSliders(); showOct(); hint(null); for (const b of $('cards').children) b.classList.toggle('on', b.dataset.id === S.model);
+  window.PianoLab = S;
+}
+return { startLab };
+})();
+
+/* ---------- main.js ---------- */
+const __main = (() => {
+const { PianoKit } = __kit;
+const { startLab } = __ui_app;
+/* Entry point. The build bundles this and everything it imports into dist/piano-lab.html. */
+
+window.PianoKit = PianoKit;        // for the console and for tools/render.mjs, tools/smoke.mjs
+startLab();
+return {  };
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano lab — modelled pianos, no samples</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Piano lab</h1>
+  <p class="sub">Modelled pianos with no recordings in them. Each key is computed in your browser from a physical description of a piano (stiff strings, coupled unisons, hammer felt, soundboard, dampers and pedal), then played back. Pick a model, play a piece or the keyboard, and compare.</p>
+
+  <h2>Model</h2>
+  <div class="cards" id="cards"></div>
+  <div id="status"></div><div id="bar"><i></i></div>
+
+  <h2>Listen</h2>
+  <div id="demos"></div>
+  <p class="hint" id="dhint"></p>
+  <div class="row" style="margin-top:4px">
+    <button id="stop" class="ghost">Stop <kbd>esc</kbd></button>
+    <button id="ped">Sustain pedal <kbd>space</kbd></button>
+    <button id="midi" class="ghost" hidden>Connect MIDI keyboard</button>
+    <span class="sp"></span>
+    <button id="wav" class="ghost">Save this piece as WAV</button>
+  </div>
+  <p class="hint" style="margin-top:10px">Switching model while a piece plays restarts it with the new piano, so <kbd>1</kbd>–<kbd>7</kbd> gives a quick A/B. Computer keys <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> … play from C; <kbd>Z</kbd>/<kbd>X</kbd> change octave, <kbd>C</kbd>/<kbd>V</kbd> change touch. On the keyboard below, clicking lower on a key plays harder.</p>
+
+  <h2>Keyboard <span id="oct" style="letter-spacing:0;text-transform:none;font-weight:400"></span></h2>
+  <div id="kbwrap"><div id="kb"></div></div>
+
+  <div class="cols">
+    <div><h2>Instrument <span style="letter-spacing:0;text-transform:none;font-weight:400">— rebuilds the keys</span></h2><div class="grid" id="sl-build"></div></div>
+    <div><h2>Space and playback <span style="letter-spacing:0;text-transform:none;font-weight:400">— immediate</span></h2><div class="grid" id="sl-fx"></div></div>
+  </div>
+  <div class="row" style="margin-top:6px"><button id="reset" class="ghost">Reset to preset</button><button id="copy" class="ghost">Copy settings</button><span class="hint" id="copied"></span></div>
+
+  <details>
+    <summary>What is modelled</summary>
+    <ul>
+      <li><b>Stiff strings.</b> Partials are not harmonic: each sits at n·f₀·√(1+B·n²), with B following a grand's curve from wound bass strings to short treble strings, and octaves are stretched to match.</li>
+      <li><b>Double decay.</b> Each partial has a fast first stage and a slow aftersound a fraction of a cent away, so notes bloom, drop, then sing, and the tail beats slowly. High partials die much faster than low ones, so the tone darkens as it rings.</li>
+      <li><b>Hammer.</b> A strike-position comb and a felt low-pass that opens with force. The softest and hardest strikes are both rendered with identical phases and mixed by velocity, so touch changes timbre continuously.</li>
+      <li><b>Body.</b> One fixed soundboard response shared by every key (which is what makes separate notes sound like one instrument), plus the knock of hammer and key-bed.</li>
+      <li><b>Pedal.</b> With the sustain pedal down, the sound is convolved with the generated ring of all the other strings; lifting the pedal damps it.</li>
+      <li><b>Calibration.</b> Decay rates, inharmonicity and spectra were fitted to measurements of a real concert grand. Only numbers were taken from it; no audio is included.</li>
+    </ul>
+  </details>
+</main>
+<div id="gate"><div><button id="begin">Open the piano lab</button><p>Sound starts on your first click. Keys are computed in the background for a few seconds after you choose a model.</p></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

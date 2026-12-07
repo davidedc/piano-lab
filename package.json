@@ -1,0 +1,17 @@
+{
+  "name": "piano-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modelled pianos in the browser with no samples: every key is computed from a physical description of a piano.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "node --test",
+    "render": "node tools/render.mjs",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
