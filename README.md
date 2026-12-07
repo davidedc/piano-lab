@@ -2,7 +2,9 @@
 
 Modelled pianos in the browser, with no recordings in them. Every key is computed from a physical description of a piano: stiff strings, coupled unisons, hammer felt, soundboard, dampers and sustain pedal. It is then played back like a sample, so the instrument is computed once and plays with no further synthesis load.
 
-**Run it:** download [`dist/piano-lab.html`](dist/piano-lab.html) and open it in a browser. It is a single self-contained file that works from `file://`, with no server, no network and no dependencies. Click *Open the piano lab*. The keys are computed in the background in about 3 seconds.
+**Play it online:** https://davidedc.github.io/piano-lab/
+
+**Or run it locally:** download [`dist/piano-lab.html`](dist/piano-lab.html) and open it in a browser. It is a single self-contained file that works from `file://`, with no server, no network and no dependencies. Click *Open the piano lab*. The keys are computed in the background in about 3 seconds.
 
 ## In the lab
 
@@ -113,3 +115,9 @@ The bundler is deliberately small, and it relies on a few rules that it checks:
 Each module becomes a function scope returning its exports, evaluated in dependency order.
 
 `tools/render.mjs` and `tools/smoke.mjs` find Chrome in the usual places; set `CHROME=/path/to/chrome` to choose another.
+
+GitHub Pages serves the `main` branch as it is: the root `index.html` forwards to `dist/piano-lab.html`, so pushing a rebuilt `dist/` publishes it. Run `npm test` before pushing.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

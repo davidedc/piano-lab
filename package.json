@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Modelled pianos in the browser with no samples: every key is computed from a physical description of a piano.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
